@@ -1,41 +1,58 @@
-// src/s2s/manager/unregisterRemoteServer.js
 
-module.exports = function unregisterRemoteServer(
-    manager,
-    connection
-) {
+'use strict';
+
+function unregisterRemoteServer(manager, connection) {
+    const serverId = connection?.remote?.serverId;
+
+    if (!serverId) {
+        return false;
+    }
+
+    const networkManager = manager.networkManager;
+    const networkState = manager.networkState;
+
+    const server = networkManager.getServer(serverId);
+    const stateServer = networkState.getServer(serverId);
+
+    // Vanhan yhteyden sulkeutuminen ei saa poistaa uudempaa yhteyttä.
     if (
-        !manager.networkManager ||
-        !connection.remote.serverId
+        (server?.connection && server.connection !== connection) ||
+        (stateServer?.connection && stateServer.connection !== connection)
     ) {
         return false;
     }
 
-    const server =
-        manager.networkManager.getServer(
-            connection.remote.serverId
-        );
+    let cleared = false;
 
-    if (!server) {
-        return false;
+    // Tyhjennä kaikki NetworkManager-tietueet,
+    // jotka käyttävät sulkeutuvaa yhteyttä.
+    for (const entry of networkManager.getServers()) {
+        if (entry.connection !== connection) {
+            continue;
+        }
+
+        networkManager.setConnection(entry.serverId, null);
+        networkManager.setStatus(entry.serverId, 'offline');
+
+        cleared = true;
     }
 
-    if (
-        server.connection &&
-        server.connection !== connection
-    ) {
-        return false;
+    // Tyhjennä vastaavasti NetworkState-tietueet.
+    // Topologiatiedot säilyvät ennallaan.
+    for (const entry of networkState.values()) {
+        if (entry.connection !== connection) {
+            continue;
+        }
+
+        networkState.addServer({
+            ...entry,
+            connection: null
+        });
+
+        cleared = true;
     }
 
-    manager.networkManager.setConnection(
-        connection.remote.serverId,
-        null
-    );
+    return cleared;
+}
 
-    manager.networkManager.setStatus(
-        connection.remote.serverId,
-        'offline'
-    );
-
-    return true;
-};
+module.exports = unregisterRemoteServer;
