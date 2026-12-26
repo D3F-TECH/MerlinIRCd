@@ -378,38 +378,38 @@ module.exports = function handleChannelState(
        // --------------------------------------------------
 // 8. Commit merged channel state
 // --------------------------------------------------
+// 8. Commit authoritative channel state
+// --------------------------------------------------
 
-// CHANNEL_STATE is a partial network view.
-// Never delete members that are not present in the
-// incoming snapshot. JOIN/PART/QUIT/KICK handle
-// membership changes explicitly.
+// CHANNEL_STATE is a complete channel snapshot.
+// Replace old membership instead of merging it.
 
-for (const client of resolvedMembers) {
-    channel.clients.add(client);
+const nextClientSet = new Set(resolvedMembers);
 
+// Remove this channel from clients no longer present.
+for (const client of channel.clients) {
+    if (
+        !nextClientSet.has(client) &&
+        client.channels instanceof Set
+    ) {
+        client.channels.delete(channel);
+    }
+}
+
+// Add this channel to all clients in the new snapshot.
+for (const client of nextClientSet) {
     if (client.channels instanceof Set) {
         client.channels.add(channel);
     }
 }
 
-// Rebuild server membership from the merged client set.
-// Do not replace it with the sender's potentially
-// incomplete server list.
-channel.servers = new Set(
-    [...channel.clients]
-        .map(client => client.serverId)
-        .filter(Boolean)
-);
+// Replace channel membership and server ownership view.
+channel.clients = nextClientSet;
+channel.servers = new Set(channelState.servers);
 
-channel.operators = new Set([
-    ...(channel.operators || []),
-    ...nextOperators
-]);
-
-channel.voiced = new Set([
-    ...(channel.voiced || []),
-    ...nextVoiced
-]);
+// Privileges are also part of the complete snapshot.
+channel.operators = new Set(nextOperators);
+channel.voiced = new Set(nextVoiced);
 
 channel.topic = channelState.topic ?? channel.topic;
 
@@ -426,7 +426,6 @@ channel.limit = nextLimit;
 networkManager.updateChannelState(
     channelState.channel
 );
-
         // --------------------------------------------------
         // 9. Success
         // --------------------------------------------------
@@ -444,42 +443,49 @@ networkManager.updateChannelState(
 // 9. Propagate CHANNEL_STATE to the remaining peers
 // --------------------------------------------------
 
-for (const nextConnection of connection.manager.connections) {
-    if (
-        nextConnection === connection ||
-        nextConnection.state !== 'connected' ||
-        nextConnection.socket.destroyed
-    ) {
-        continue;
-    }
+const peerConnections = connection.manager.connections;
 
-    try {
-        const messageId = frame.messageId;
-        const sequence = nextConnection.nextSendSequence();
+if (
+    peerConnections &&
+    typeof peerConnections[Symbol.iterator] === 'function'
+) {
+    for (const nextConnection of peerConnections) {
+        if (
+            nextConnection === connection ||
+            nextConnection.state !== 'connected' ||
+            !nextConnection.socket ||
+            nextConnection.socket.destroyed
+        ) {
+            continue;
+        }
 
-        const nextFrame = encodeChannelState(
-            {
-                channel: channelState.channel,
-                topic: channelState.topic,
-                state: channelState.state,
-                ownerServerId: channelState.ownerServerId,
-                servers: channelState.servers,
-                members: channelState.members
-            },
-            messageId,
-            sequence
-        );
+        try {
+            const messageId = frame.messageId;
+            const sequence = nextConnection.nextSendSequence();
 
-        nextConnection.sendTrackedFrame(
-            nextFrame,
-            messageId
-        );
+            const nextFrame = encodeChannelState(
+                {
+                    channel: channelState.channel,
+                    topic: channelState.topic,
+                    state: channelState.state,
+                    ownerServerId: channelState.ownerServerId,
+                    servers: channelState.servers,
+                    members: channelState.members
+                },
+                messageId,
+                sequence
+            );
 
-    } catch (error) {
-        console.error(
-            '[IRIS] CHANNEL_STATE propagation failed:',
-            error.message
-        );
+            nextConnection.sendTrackedFrame(
+                nextFrame,
+                messageId
+            );
+        } catch (error) {
+            console.error(
+                '[IRIS] CHANNEL_STATE propagation failed:',
+                error.message
+            );
+        }
     }
 }
 

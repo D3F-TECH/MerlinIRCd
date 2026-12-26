@@ -1,3 +1,4 @@
+
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -28,6 +29,9 @@ let failed = 0;
 let unreported = 0;
 let passedFiles = 0;
 let failedFiles = 0;
+
+const failedTestFiles = [];
+const failedAssertions = [];
 
 console.log(`\nIRIS-IRC: running ${files.length} test files\n`);
 
@@ -62,6 +66,13 @@ for (const file of files) {
         if (passLines.length || failLines.length) {
             passed += passLines.length;
             failed += failLines.length;
+
+            if (failLines.length > 0) {
+                failedAssertions.push({
+                    file: relative,
+                    count: failLines.length
+                });
+            }
         } else {
             unreported++;
         }
@@ -72,9 +83,16 @@ for (const file of files) {
         console.log(`[FILE PASS] ${relative}`);
     } else {
         failedFiles++;
+        failedTestFiles.push(relative);
+
         console.log(`[FILE FAIL] ${relative}`);
+
         if (result.error) {
             console.error(result.error.message);
+        }
+
+        if (result.signal) {
+            console.error(`Terminated by signal: ${result.signal}`);
         }
     }
 }
@@ -92,6 +110,26 @@ console.log(`Passed checks:              ${passed}`);
 console.log(`Failed checks:              ${failed}`);
 console.log(`Files without check count:  ${unreported}`);
 console.log('================================================');
+
+if (failedTestFiles.length > 0) {
+    console.log('\nFAILED TEST FILES:');
+
+    failedTestFiles.forEach((file, index) => {
+        console.log(`${index + 1}. ${file}`);
+    });
+} else {
+    console.log('\nFAILED TEST FILES: none');
+}
+
+if (failedAssertions.length > 0) {
+    console.log('\nFAILED ASSERTIONS BY FILE:');
+
+    failedAssertions.forEach(item => {
+        console.log(`- ${item.file}: ${item.count} failed checks`);
+    });
+}
+
+console.log('\n================================================');
 console.log(
     failedFiles === 0 && failed === 0
         ? 'RESULT: ALL REPORTED TESTS PASSED'
