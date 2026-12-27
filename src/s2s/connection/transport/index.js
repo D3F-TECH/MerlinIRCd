@@ -44,9 +44,12 @@ function setupSocket(connection) {
 
         // Tallenna poistettavien asiakkaiden identiteetit
         // ennen kuin paikallinen siivous poistaa ne rekisteristä.
-        const disconnectedClients = [
-            ...networkManager.clients.values()
-        ]
+        const clients =
+            typeof networkManager.getClients === 'function'
+                ? networkManager.getClients()
+                : [];
+
+        const disconnectedClients = clients
             .filter(client => client.connection === connection)
             .map(client => ({
                 serverId: client.serverId,

@@ -52,6 +52,7 @@ const EXPECTED_FRAMES = {
     0x19: 'TOPIC',
     0x1A: 'KICK',
     0x1B: 'CHANNEL_REMOVE',
+    0x1C: 'CLIENT_REMOVE',
     0x20: 'PING',
     0x21: 'PONG',
     0x22: 'ACK'
@@ -71,8 +72,9 @@ const EXPECTED_ACTIONS = {
     0x15: 'route',
     0x16: 'route',
     0x18: 'route',
-    0x19: 'route',
-    0x1A: 'route'
+    0x19: 'route',  
+      0x1A: 'route',
+    0x1C: 'route'
 };
 
 const EXPECTED_CONTROLS = [
@@ -137,10 +139,10 @@ function authorize(frameType, options = {}) {
 
 console.log('\n=== COMPLETE FRAME INVENTORY ===');
 
-test('Exactly 19 known frame types are defined', () => {
+test('Exactly 20 known frame types are defined', () => {
     assert(
-        Object.keys(EXPECTED_FRAMES).length === 19,
-        'Expected frame inventory must contain 19 entries'
+        Object.keys(EXPECTED_FRAMES).length === 20,
+        'Expected frame inventory must contain 20 entries'
     );
 });
 
@@ -189,7 +191,7 @@ test('No unexpected control frames exist', () => {
     );
 });
 
-test('All 19 frames are classified exactly once, except SERVER', () => {
+test('All 20 frames are classified exactly once, except SERVER', () => {
     for (const frame of Object.keys(EXPECTED_FRAMES)) {
         const frameType = Number(frame);
 
