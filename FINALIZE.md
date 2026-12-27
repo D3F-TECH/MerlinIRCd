@@ -1,6 +1,102 @@
 # things to do list – Finalizing prod v1 Roadmap
 
 ### BUGs
+fail 3:
+- three-server-tcp-integration-test.js
+- three-server-topic-tcp-integration-test.js
+- three-server-kick-test.js
+
+## S2S CHANNEL_STATE – synkronoinnin toimintamalli ja tunnettu ongelma
+
+### Vastuut
+
+CHANNEL_STATE välittää palvelimien välillä kanavan tilannekuvan:
+- jäsenet
+- palvelinlista
+- topic
+- omistajuus
+- operaattorit ja voiced-oikeudet
+- kanavamoodit ja muut tilatiedot
+
+Käsittelijä soveltaa vastaanotetun tilan NetworkManageriin ja
+välittää kanonisen tilan edelleen muille yhteydessä oleville palvelimille.
+
+### Tunnistettu synkronointiongelma
+
+READY-käsittelijä käynnistää yhteyden muodostuttua synkronoinnin:
+
+1. registerRemoteServer()
+2. syncClients()
+3. syncChannels()
+
+Kutsujärjestys takaa, että saman TCP-yhteyden CLIENT-kehykset
+lähetetään ennen CHANNEL_STATE-kehyksiä. TCP-vastaanotto käsittelee
+kehykset järjestyksessä.
+
+Tämä ei kuitenkaan takaa, että lähettäjän koko kolmipalvelinverkon
+asiakas- ja kanavatila olisi jo muodostunut.
+
+syncChannels() muodostaa lähetettävän jäsenlistan paikallisen
+NetworkManagerin senhetkisestä verkkokanavan tilasta. Tämä näkymä
+voi olla vielä osittainen, vaikka suora S2S-yhteys olisi READY-tilassa.
+
+### MERGE ja REPLACE
+
+CHANNEL_STATE-käsittelijän nykyinen toimintamalli korvaa aiemman
+kanavatilan vastaanotetulla tilannekuvalla.
+
+Tämä on oikein vain, jos vastaanotettu viesti on täydellinen ja
+auktoritatiivinen tilannekuva.
+
+Jos osittainen tilannekuva käsitellään täydellisenä:
+- aiemmin tunnettuja jäseniä voi poistua
+- palvelinlista voi muuttua virheellisesti
+- operaattori- ja voiced-oikeuksia voi kadota
+- topic- ja MODE-toimintojen validointi voi epäonnistua
+- edelleen välitetty virheellinen tila voi levitä koko verkkoon
+
+Tämä selittää, miksi CHANNEL_STATE-resynkronoinnin korjaus voi
+samanaikaisesti vaikuttaa TCP-, TOPIC-, KICK- ja muihin
+kanavatoimintojen testeihin.
+
+### Erillinen tilan ylikirjoitus
+
+NetworkManagerin updateChannelState() kutsuu updateState()-metodia.
+
+Nykyinen update-state.js asettaa kanavan tilaksi aina:
+- empty, jos jäsenmäärä on nolla
+- active, jos jäsenmäärä on suurempi kuin nolla
+
+Tämä ylikirjoittaa CHANNEL_STATE-viestistä aiemmin asetetun
+channel.state-arvon. Vastaanotetun tilan semantiikka ei siten
+säily nykyisessä käsittelyketjussa.
+
+### Korjausperiaatteet
+
+CHANNEL_STATE-synkronoinnin jatkokehityksessä on ratkaistava:
+
+1. Miten täydellinen kanavatilannekuva erotetaan osittaisesta
+   päivityksestä.
+2. Milloin palvelin saa lähettää täydellisen tilannekuvan.
+3. Miten CLIENT_STATE-riippuvuudet ja koko verkkotopologian
+   synkronoinnin valmistuminen varmistetaan.
+4. Kuka on kanavan tilan auktoritatiivinen omistaja.
+5. Miten vanhempi tai osittainen tilannekuva estetään
+   ylikirjoittamasta uudempaa tilaa.
+6. Miten topic, jäsenyydet, palvelinlista ja oikeudet säilyvät
+   keskenään johdonmukaisina.
+7. Miten NetworkManager säilyttää vastaanotetun kanavan tilan
+   muuttamatta sitä automaattisesti active/empty-arvoksi.
+
+   Korjausten tulee läpäistä vähintään:
+
+- channel-state-ownership-test.js
+- channel-state-handler-error-test.js
+- channel-state-resync-test.js
+- three-server-tcp-integration-test.js
+- three-server-topic-tcp-integration-test.js
+- three-server-kick-test.js
+
 
 ## KICK – kolmen palvelimen TCP-testin ongelman syy
 
