@@ -104,9 +104,11 @@ const connectionOne = {
 };
 
 const initialState = {
+    originServerId: serverOne,
     channel: '#ownership',
     topic: 'Ownership test',
     ownerServerId: serverOne,
+revision: 1,
     servers: [serverOne],
     members: [
         {
@@ -149,25 +151,19 @@ const connectionTwo = {
 };
 
 const changedState = {
+    originServerId: serverTwo,
     channel: '#ownership',
     topic: 'Ownership test',
     ownerServerId: serverTwo,
-    servers: [
-        serverOne,
-        serverTwo
-    ],
-    members: [
-        {
-            serverId: serverOne,
-            clientId: 'client-01',
-            nick: 'UserOne'
-        },
-        {
-            serverId: serverTwo,
-            clientId: 'client-02',
-            nick: 'UserTwo'
-        }
-    ],
+revision: 1,
+servers: [serverTwo],
+members: [
+    {
+        serverId: serverTwo,
+        clientId: 'client-02',
+        nick: 'UserTwo'
+    }
+],
     state: {
         state: 'active',
         modes: [],

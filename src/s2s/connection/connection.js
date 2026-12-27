@@ -322,13 +322,25 @@ syncChannels() {
             continue;
         }
 
-        const members = [...channel.clients].map(client => ({
-            clientId: client.clientId || client.id,
-            nick: client.nick,
-            serverId: client.serverId
-        }));
+const originServerId = this.manager.serverId;
 
-        const servers = [...channel.servers];
+const members = [...channel.clients]
+    .filter(client => client.serverId === originServerId)
+    .map(client => ({
+        clientId: client.clientId || client.id,
+        nick: client.nick,
+        serverId: client.serverId
+    }));
+
+const revision =
+    networkManager.nextChannelStateRevision(
+        localChannel.name,
+        originServerId
+    );
+
+      const servers = members.length
+    ? [originServerId]
+    : [];
 
         const channelState =
             localChannel.getState();
@@ -362,7 +374,8 @@ syncChannels() {
             this.nextSendSequence();
 
         const frame = encodeChannelState(
-            {
+            {originServerId,
+revision,
                 channel: localChannel.name,
                 topic: channel.topic ?? localChannel.getTopic(),
                 state: {

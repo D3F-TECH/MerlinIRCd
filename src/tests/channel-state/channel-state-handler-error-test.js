@@ -98,6 +98,8 @@ function assertOriginalChannelPreserved(
 
 function createBaseState() {
     return {
+        originServerId: 'iris-02',
+revision: 1,
         channel: '#test',
         topic: 'Modified topic',
         ownerServerId: 'iris-02',
@@ -291,17 +293,17 @@ function createBaseState() {
     console.log('[PASS] Existing channel object preserved');
 
     // Verify actual channel.clients membership.
-    assert.ok(updatedChannel.clients.has(remoteClient));
-    assert.ok(!updatedChannel.clients.has(existingClient));
-    assert.strictEqual(updatedChannel.clients.size, 1);
+assert.ok(updatedChannel.clients.has(remoteClient));
+assert.ok(updatedChannel.clients.has(existingClient));
+assert.strictEqual(updatedChannel.clients.size, 2);
 
     console.log('[PASS] Channel membership replaced from snapshot');
 
     // Verify server membership.
-    assert.deepStrictEqual(
-        [...updatedChannel.servers],
-        ['iris-02']
-    );
+assert.deepStrictEqual(
+    [...updatedChannel.servers].sort(),
+    ['iris-01', 'iris-02']
+);
 
     console.log('[PASS] Channel server membership updated');
 

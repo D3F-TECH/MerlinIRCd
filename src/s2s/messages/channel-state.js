@@ -16,7 +16,8 @@ const FIELDS = {
     OWNER_SERVER_ID: 0x04,
     SERVER_ID: 0x05,
     MEMBER: 0x06,
- //   REVISION: 0x07
+    ORIGIN_SERVER_ID: 0x07,
+    REVISION: 0x08
 };
 
 const MEMBER_FIELDS = {
@@ -189,7 +190,8 @@ function encodeChannelState({
     ownerServerId = null,
     servers = [],
     members = [],
-  //  revision
+    originServerId,
+    revision
 }, messageId, sequence = 0n) {
     if (!channel) {
         throw new Error(
@@ -197,11 +199,31 @@ function encodeChannelState({
         );
     }
 
-  /*  if (!Number.isSafeInteger(revision) || revision < 0) {
+if (
+    typeof originServerId !== 'string' ||
+    !originServerId
+) {
+    throw new Error(
+        'IRIS CHANNEL_STATE requires originServerId'
+    );
+}
+
+if (
+    !Number.isSafeInteger(revision) ||
+    revision < 1
+) {
     throw new Error(
         'IRIS CHANNEL_STATE requires a valid revision'
     );
-}*/
+}
+
+for (const member of members) {
+    if (member.serverId !== originServerId) {
+        throw new Error(
+            'IRIS CHANNEL_STATE member does not belong to origin server'
+        );
+    }
+}
 
     if (!Buffer.isBuffer(messageId) || messageId.length !== 16) {
         throw new TypeError(
@@ -221,11 +243,14 @@ const fields = [
         value: typeof state === 'object' && state !== null
             ? JSON.stringify(state)
             : state
-    },/*
-    {
-        type: FIELDS.REVISION,
-        value: String(revision)
-    }*/
+    },{
+    type: FIELDS.ORIGIN_SERVER_ID,
+    value: originServerId
+},
+{
+    type: FIELDS.REVISION,
+    value: String(revision)
+}
 ];
 
     if (topic !== null) {
@@ -271,95 +296,129 @@ const fields = [
 function decodeChannelState(payload) {
     const fields = decodeFields(payload);
 
-const channelState = {
-    channel: null,
-    topic: null,
-    state: null,
-    ownerServerId: null,
-   // revision: null,
-    servers: [],
-    members: []
-};
+    const channelState = {
+        channel: null,
+        topic: null,
+        state: null,
+        ownerServerId: null,
+        originServerId: null,
+        revision: null,
+        servers: [],
+        members: []
+    };
 
-const seen = new Set();
+    const seen = new Set();
 
-for (const field of fields) {
-    switch (field.type) {
-        case FIELDS.CHANNEL:
-        case FIELDS.TOPIC:
-        case FIELDS.STATE:
-        case FIELDS.OWNER_SERVER_ID: {
-            if (seen.has(field.type)) {
-                throw new Error(
-                    `IRIS CHANNEL_STATE duplicate field: 0x${field.type.toString(16)}`
+    for (const field of fields) {
+        switch (field.type) {
+            case FIELDS.CHANNEL:
+            case FIELDS.TOPIC:
+            case FIELDS.STATE:
+            case FIELDS.OWNER_SERVER_ID:
+            case FIELDS.ORIGIN_SERVER_ID:
+            case FIELDS.REVISION: {
+                if (seen.has(field.type)) {
+                    throw new Error(
+                        `IRIS CHANNEL_STATE duplicate field: 0x${field.type.toString(16)}`
+                    );
+                }
+
+                seen.add(field.type);
+
+                const value = field.value.toString('utf8');
+
+                switch (field.type) {
+                    case FIELDS.CHANNEL:
+                        channelState.channel = value;
+                        break;
+
+                    case FIELDS.TOPIC:
+                        channelState.topic = value;
+                        break;
+
+                    case FIELDS.STATE:
+                        try {
+                            channelState.state = JSON.parse(value);
+                        } catch {
+                            channelState.state = value;
+                        }
+                        break;
+
+                    case FIELDS.OWNER_SERVER_ID:
+                        channelState.ownerServerId = value;
+                        break;
+
+                    case FIELDS.ORIGIN_SERVER_ID:
+                        channelState.originServerId = value;
+                        break;
+
+                    case FIELDS.REVISION:
+                        if (!/^[1-9]\d*$/.test(value)) {
+                            throw new Error(
+                                'IRIS CHANNEL_STATE invalid revision'
+                            );
+                        }
+
+                        channelState.revision = Number(value);
+
+                        if (!Number.isSafeInteger(channelState.revision)) {
+                            throw new Error(
+                                'IRIS CHANNEL_STATE revision exceeds safe integer range'
+                            );
+                        }
+                        break;
+                }
+
+                break;
+            }
+
+            case FIELDS.SERVER_ID:
+                channelState.servers.push(
+                    field.value.toString('utf8')
                 );
-            }
+                break;
 
-            seen.add(field.type);
+            case FIELDS.MEMBER:
+                channelState.members.push(
+                    decodeMember(field.value)
+                );
+                break;
 
-            const value = field.value.toString('utf8');
-
-            switch (field.type) {
-                case FIELDS.CHANNEL:
-                    channelState.channel = value;
-                    break;
-
-                case FIELDS.TOPIC:
-                    channelState.topic = value;
-                    break;
-
-                case FIELDS.STATE:
-                    try {
-                        channelState.state = JSON.parse(value);
-                    } catch {
-                        channelState.state = value;
-                    }
-                    break;
-
-                case FIELDS.OWNER_SERVER_ID:
-                    channelState.ownerServerId = value;
-                    break;
-            }
-
-            break;
+            default:
+                break;
         }
-
-        case FIELDS.SERVER_ID:
-            channelState.servers.push(
-                field.value.toString('utf8')
-            );
-            break;
-
-        case FIELDS.MEMBER:
-            channelState.members.push(
-                decodeMember(field.value)
-            );
-            break;
-
-        default:
-            break;
     }
-}
 
     if (!channelState.channel) {
+        throw new Error('IRIS CHANNEL_STATE missing channel');
+    }
+
+    if (!channelState.originServerId) {
+        throw new Error('IRIS CHANNEL_STATE missing originServerId');
+    }
+
+    if (
+        !Number.isSafeInteger(channelState.revision) ||
+        channelState.revision < 1
+    ) {
         throw new Error(
-            'IRIS CHANNEL_STATE missing channel'
+            'IRIS CHANNEL_STATE missing or invalid revision'
         );
     }
 
-  /*  if (channelState.revision === null) {
-    throw new Error(
-        'IRIS CHANNEL_STATE missing revision'
-    );
-}*/
+    for (const member of channelState.members) {
+        if (member.serverId !== channelState.originServerId) {
+            throw new Error(
+                'IRIS CHANNEL_STATE member does not belong to origin server'
+            );
+        }
+    }
 
     if (
         channelState.state === null ||
         channelState.state === ''
     ) {
-        throw new Error(
-            'IRIS CHANNEL_STATE missing state'
-        );
+        throw new Error('IRIS CHANNEL_STATE missing state');
     }
 
     validateState(channelState.state);
@@ -368,9 +427,7 @@ for (const field of fields) {
 
     for (const serverId of channelState.servers) {
         if (!serverId) {
-            throw new Error(
-                'IRIS CHANNEL_STATE empty server ID'
-            );
+            throw new Error('IRIS CHANNEL_STATE empty server ID');
         }
 
         if (serverSet.has(serverId)) {
@@ -388,6 +445,27 @@ for (const field of fields) {
                 `IRIS CHANNEL_STATE member server missing from server list: ${member.serverId}`
             );
         }
+    }
+
+    if (
+        channelState.members.length > 0 &&
+        (
+            serverSet.size !== 1 ||
+            !serverSet.has(channelState.originServerId)
+        )
+    ) {
+        throw new Error(
+            'IRIS CHANNEL_STATE servers do not match origin server'
+        );
+    }
+
+    if (
+        channelState.members.length === 0 &&
+        serverSet.size !== 0
+    ) {
+        throw new Error(
+            'IRIS CHANNEL_STATE empty origin must not advertise servers'
+        );
     }
 
     return channelState;

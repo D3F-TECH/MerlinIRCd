@@ -30,6 +30,8 @@ const data = {
     },
     ownerServerId: 'server-abc',
     servers: ['server-abc'],
+    originServerId: 'server-abc',
+    revision: 1,
     members: [
         {
             clientId: 'client-123',
@@ -48,7 +50,6 @@ try {
     console.log('[IRIS TEST] ENCODE OK:', frame.length);
 
     const payload = frame.subarray(HEADER_SIZE);
-
     const decoded = decodeChannelState(payload);
 
     assert.deepStrictEqual(decoded, data);
@@ -57,7 +58,6 @@ try {
     console.log('[IRIS TEST] MEMBERS OK');
     console.log('[IRIS TEST] CHANNEL STATE OK');
     console.log('[IRIS TEST] RESULT: PASS');
-
 } catch (error) {
     console.error('[IRIS TEST] RESULT: FAIL');
     console.error(error.stack);

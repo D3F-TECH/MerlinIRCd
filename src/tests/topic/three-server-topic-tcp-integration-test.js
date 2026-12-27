@@ -832,8 +832,14 @@ async function runParentTest() {
             }, null, 2)
         );
 
-        // iris-02 lähettää täydellisen kanavatilan naapureilleen.
-        await rpc(workers.get('iris-02'), 'send-state');
+        // Jokainen palvelin lähettää oman origin-kohtaisen snapshotinsa.
+        // Vastaanotetut snapshotit välitetään verkon muille palvelimille.
+        for (const server of SERVERS) {
+            await rpc(
+                workers.get(server.serverId),
+                'send-state'
+            );
+        }
 
         await waitUntil(async () => {
             const snapshots = await Promise.all(

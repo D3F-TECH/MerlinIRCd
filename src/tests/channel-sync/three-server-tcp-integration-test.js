@@ -385,30 +385,33 @@ async function runWorker() {
     }
 
     function sendChannelState() {
-        for (const server of SERVERS) {
-            const client = networkManager.getClient(
-                server.serverId,
-                server.clientId
-            );
+        const localEntry = networkManager.getClient(
+            serverId,
+            definition.clientId
+        );
 
-            if (!client) {
-                throw new Error(
-                    `Missing client before CHANNEL_STATE: ` +
-                    `${server.serverId}:${server.clientId}`
-                );
-            }
-
-            networkManager.addClientToChannel(
-                CHANNEL_NAME,
-                client
+        if (!localEntry) {
+            throw new Error(
+                `Missing local client before CHANNEL_STATE: ` +
+                `${serverId}:${definition.clientId}`
             );
         }
 
-        const members = SERVERS.map(server => ({
-            clientId: server.clientId,
-            nick: server.nick,
-            serverId: server.serverId
-        }));
+        networkManager.addClientToChannel(
+            CHANNEL_NAME,
+            localEntry
+        );
+
+        const members = [{
+            clientId: definition.clientId,
+            nick: definition.nick,
+            serverId
+        }];
+
+        const revision = networkManager.nextChannelStateRevision(
+            CHANNEL_NAME,
+            serverId
+        );
 
         const state = channel.getState();
 
@@ -429,7 +432,9 @@ async function runWorker() {
                     topic: channel.getTopic(),
                     state,
                     ownerServerId: 'iris-01',
-                    servers: SERVERS.map(server => server.serverId),
+                    originServerId: serverId,
+                    revision,
+                    servers: [serverId],
                     members
                 },
                 messageId,
@@ -775,8 +780,25 @@ async function runParentTest() {
             }, null, 2)
         );
 
-        // iris-02 lähettää täydellisen kanavatilan naapureilleen.
-        await rpc(workers.get('iris-02'), 'send-state');
+        // Rekisteröidään kaikkien palvelimien asiakkaat reititetyiksi
+        // etäasiakkaiksi ennen CHANNEL_STATE-snapshotien käsittelyä.
+        for (const server of SERVERS) {
+            await rpc(
+                workers.get(server.serverId),
+                'seed'
+            );
+        }
+
+        // Jokainen palvelin lähettää oman origin-kohtaisen snapshotinsa.
+        // Naapurit välittävät vastaanotetut snapshotit edelleen.
+        for (const server of SERVERS) {
+            await rpc(
+                workers.get(server.serverId),
+                'send-state'
+            );
+        }
+
+        let lastMembershipState = '';
 
         await waitUntil(async () => {
             const snapshots = await Promise.all(
@@ -784,6 +806,33 @@ async function runParentTest() {
                     rpc(worker, 'snapshot')
                 )
             );
+
+            const currentState = JSON.stringify(
+                snapshots.map(snapshot => ({
+                    serverId: snapshot.serverId,
+                    connectedPeers: snapshot.connectedPeers,
+                    members: snapshot.members,
+                    servers: snapshot.servers
+                }))
+            );
+
+            if (currentState !== lastMembershipState) {
+                lastMembershipState = currentState;
+
+                console.log(
+                    '[TCP DEBUG] CHANNEL MEMBERSHIP',
+                    JSON.stringify(
+                        snapshots.map(snapshot => ({
+                            serverId: snapshot.serverId,
+                            connectedPeers: snapshot.connectedPeers,
+                            members: snapshot.members,
+                            servers: snapshot.servers
+                        })),
+                        null,
+                        2
+                    )
+                );
+            }
 
             return snapshots.every(snapshot =>
                 snapshot.members.length === 3

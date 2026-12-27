@@ -196,21 +196,35 @@ console.log(
  * CHANNEL_STATE-SYNKRONOINTI
  * ------------------------------------------------------------
  */
-
 const ninniChannelState = {
     channel: '#ninni-test-channel',
     topic: 'Ninnin testikanava',
     ownerServerId: iris01,
-    servers: [
-        iris01,
-        iris02
-    ],
+    originServerId: iris01,
+    revision: 1,
+    servers: [iris01],
     members: [
         {
             serverId: iris01,
             clientId: ninni.clientId,
             nick: ninni.nick
-        },
+        }
+    ],
+    state: {
+        state: 'active',
+        modes: [],
+        operators: []
+    }
+};
+
+const ninniRemoteChannelState = {
+    channel: '#ninni-test-channel',
+    topic: 'Ninnin testikanava',
+    ownerServerId: iris01,
+    originServerId: iris02,
+    revision: 1,
+    servers: [iris02],
+    members: [
         {
             serverId: iris02,
             clientId: niinuska.clientId,
@@ -228,16 +242,31 @@ const miinaChannelState = {
     channel: '#miina-test-channel',
     topic: 'Miinan testikanava',
     ownerServerId: iris01,
-    servers: [
-        iris01,
-        iris02
-    ],
+    originServerId: iris01,
+    revision: 1,
+    servers: [iris01],
     members: [
         {
             serverId: iris01,
             clientId: nipukka.clientId,
             nick: nipukka.nick
-        },
+        }
+    ],
+    state: {
+        state: 'active',
+        modes: [],
+        operators: []
+    }
+};
+
+const miinaRemoteChannelState = {
+    channel: '#miina-test-channel',
+    topic: 'Miinan testikanava',
+    ownerServerId: iris01,
+    originServerId: iris02,
+    revision: 1,
+    servers: [iris02],
+    members: [
         {
             serverId: iris02,
             clientId: miina.clientId,
@@ -263,8 +292,26 @@ assert.strictEqual(
 assert.strictEqual(
     sendChannelState(
         networkManager,
+        iris01,
+        ninniRemoteChannelState
+    ),
+    true
+);
+
+assert.strictEqual(
+    sendChannelState(
+        networkManager,
         iris02,
         miinaChannelState
+    ),
+    true
+);
+
+assert.strictEqual(
+    sendChannelState(
+        networkManager,
+        iris01,
+        miinaRemoteChannelState
     ),
     true
 );

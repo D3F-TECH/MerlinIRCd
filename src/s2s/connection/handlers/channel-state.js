@@ -1,4 +1,3 @@
-
 const {
     decodeChannelState,
     encodeChannelState
@@ -8,6 +7,7 @@ module.exports = function handleChannelState(connection, frame) {
     let channel = null;
     let createdChannel = false;
     let previousState = null;
+
     const clientChannelSnapshots = new Map();
 
     try {
@@ -31,6 +31,20 @@ module.exports = function handleChannelState(connection, frame) {
             !channelState.channel
         ) {
             throw new Error('CHANNEL_STATE invalid channel name');
+        }
+
+        if (
+            typeof channelState.originServerId !== 'string' ||
+            !channelState.originServerId
+        ) {
+            throw new Error('CHANNEL_STATE originServerId is required');
+        }
+
+        if (
+            !Number.isSafeInteger(channelState.revision) ||
+            channelState.revision <= 0
+        ) {
+            throw new Error('CHANNEL_STATE revision is invalid');
         }
 
         if (
@@ -58,7 +72,28 @@ module.exports = function handleChannelState(connection, frame) {
             throw new Error('CHANNEL_STATE invalid ownerServerId');
         }
 
-        // 2. Validate server list
+        // 2. Validate origin route
+
+        const originServerId = channelState.originServerId;
+        const remoteServerId = connection.remote.serverId;
+
+        if (originServerId !== remoteServerId) {
+            const originServer =
+                connection.manager.networkState?.getServer(
+                    originServerId
+                );
+
+            if (
+                !originServer ||
+                originServer.parentServerId !== remoteServerId
+            ) {
+                throw new Error(
+                    `CHANNEL_STATE origin route rejected: ${originServerId}`
+                );
+            }
+        }
+
+        // 3. Validate origin-scoped server list
 
         const incomingServers = new Set();
 
@@ -76,7 +111,29 @@ module.exports = function handleChannelState(connection, frame) {
             incomingServers.add(serverId);
         }
 
-        // 3. Resolve and validate members
+        // An origin snapshot may only describe its own server.
+        if (
+            channelState.members.length > 0 &&
+            (
+                incomingServers.size !== 1 ||
+                !incomingServers.has(originServerId)
+            )
+        ) {
+            throw new Error(
+                'CHANNEL_STATE servers do not match origin'
+            );
+        }
+
+        if (
+            channelState.members.length === 0 &&
+            incomingServers.size !== 0
+        ) {
+            throw new Error(
+                'CHANNEL_STATE empty snapshot must have no servers'
+            );
+        }
+
+        // 4. Resolve and validate origin members
 
         const resolvedMembers = new Set();
         const memberIds = new Set();
@@ -92,7 +149,14 @@ module.exports = function handleChannelState(connection, frame) {
                 throw new Error('CHANNEL_STATE invalid member entry');
             }
 
-            const memberKey = `${member.serverId}:${member.clientId}`;
+            if (member.serverId !== originServerId) {
+                throw new Error(
+                    `CHANNEL_STATE member origin mismatch: ${member.serverId}`
+                );
+            }
+
+            const memberKey =
+                `${member.serverId}:${member.clientId}`;
 
             if (memberIds.has(memberKey)) {
                 throw new Error(
@@ -116,7 +180,7 @@ module.exports = function handleChannelState(connection, frame) {
             resolvedMembers.add(client);
         }
 
-        // 4. Validate incoming channel state
+        // 5. Validate incoming channel state
 
         const state = channelState.state;
 
@@ -161,7 +225,14 @@ module.exports = function handleChannelState(connection, frame) {
                     );
                 }
 
-                const key = `${entry.serverId}:${entry.clientId}`;
+                if (entry.serverId !== originServerId) {
+                    throw new Error(
+                        `CHANNEL_STATE ${label} origin mismatch: ${entry.serverId}`
+                    );
+                }
+
+                const key =
+                    `${entry.serverId}:${entry.clientId}`;
 
                 if (seen.has(key)) {
                     throw new Error(
@@ -178,7 +249,7 @@ module.exports = function handleChannelState(connection, frame) {
 
                 if (!client || !resolvedMembers.has(client)) {
                     throw new Error(
-                        `CHANNEL_STATE ${label} client is not a channel member: ${entry.clientId}`
+                        `CHANNEL_STATE ${label} client is not an origin member: ${entry.clientId}`
                     );
                 }
 
@@ -200,7 +271,9 @@ module.exports = function handleChannelState(connection, frame) {
             stateObject?.modes !== undefined &&
             (
                 !Array.isArray(stateObject.modes) ||
-                stateObject.modes.some(mode => typeof mode !== 'string')
+                stateObject.modes.some(
+                    mode => typeof mode !== 'string'
+                )
             )
         ) {
             throw new Error(
@@ -227,7 +300,7 @@ module.exports = function handleChannelState(connection, frame) {
             throw new Error('CHANNEL_STATE invalid limit');
         }
 
-        // 5. Resolve or create channel
+        // 6. Resolve or create channel
 
         channel = networkManager.getChannel(channelState.channel);
 
@@ -251,7 +324,31 @@ module.exports = function handleChannelState(connection, frame) {
             );
         }
 
-        // 6. Snapshot complete state for rollback
+        // 7. Check revision before changing channel metadata
+
+        const currentRevision =
+            networkManager.getChannelStateRevision(
+                channelState.channel,
+                originServerId
+            );
+
+        if (channelState.revision <= currentRevision) {
+            console.log(
+                `[IRIS] CHANNEL_STATE STALE ` +
+                `${channelState.channel} ` +
+                `origin=${originServerId} ` +
+                `revision=${channelState.revision} ` +
+                `current=${currentRevision}`
+            );
+
+            if (createdChannel) {
+                networkManager.channels.delete(channel.name);
+            }
+
+            return true;
+        }
+
+        // 8. Snapshot complete channel state for rollback
 
         previousState = {
             topic: channel.topic,
@@ -280,14 +377,11 @@ module.exports = function handleChannelState(connection, frame) {
             }
         }
 
-        // 7. Build authoritative replacement state
-
-        const nextClients = new Set(resolvedMembers);
-        const nextServers = new Set(channelState.servers);
+        // 9. Prepare metadata
 
         const nextModes = stateObject?.modes !== undefined
             ? new Set(stateObject.modes)
-            : new Set();
+            : new Set(channel.modes || []);
 
         const nextTopic =
             channelState.topic !== null &&
@@ -315,40 +409,9 @@ module.exports = function handleChannelState(connection, frame) {
                 ? stateObject.limit
                 : channel.limit ?? null;
 
-        // 8. Commit membership and reciprocal client references
+        // 10. Prepare origin-scoped propagation payload
 
-        for (const client of channel.clients) {
-            if (
-                !nextClients.has(client) &&
-                client.channels instanceof Set
-            ) {
-                client.channels.delete(channel);
-            }
-        }
-
-        for (const client of nextClients) {
-            if (client.channels instanceof Set) {
-                client.channels.add(channel);
-            }
-        }
-
-        channel.clients = nextClients;
-        channel.servers = nextServers;
-        channel.operators = nextOperators;
-        channel.voiced = nextVoiced;
-
-        channel.topic = nextTopic;
-        channel.ownerServerId = nextOwnerServerId;
-        channel.state = nextChannelState;
-        channel.modes = nextModes;
-        channel.key = nextKey;
-        channel.limit = nextLimit;
-
-        networkManager.updateChannelState(channelState.channel);
-
-        // 9. Build canonical snapshot for propagation
-
-        const members = [...channel.clients].map(client => {
+        const members = [...resolvedMembers].map(client => {
             const clientId = client.clientId || client.id;
 
             if (
@@ -368,37 +431,66 @@ module.exports = function handleChannelState(connection, frame) {
             };
         });
 
-        const servers = [...channel.servers];
+        const servers = members.length
+            ? [originServerId]
+            : [];
 
-        const operators = [...channel.operators].map(client => ({
+        const operators = [...nextOperators].map(client => ({
             clientId: client.clientId || client.id,
             serverId: client.serverId
         }));
 
-        const voiced = [...channel.voiced].map(client => ({
+        const voiced = [...nextVoiced].map(client => ({
             clientId: client.clientId || client.id,
             serverId: client.serverId
         }));
 
-        const mergedState = {
-            state: channel.state || 'active',
+        const propagatedState = {
+            ...(stateObject || {}),
             operators,
-            voiced,
-            modes: [...channel.modes],
-            key: channel.key ?? null,
-            limit: channel.limit ?? null
+            voiced
         };
+
+        // 11. Apply channel metadata
+
+        channel.operators = nextOperators;
+        channel.voiced = nextVoiced;
+        channel.topic = nextTopic;
+        channel.ownerServerId = nextOwnerServerId;
+        channel.state = nextChannelState;
+        channel.modes = nextModes;
+        channel.key = nextKey;
+        channel.limit = nextLimit;
+
+        // 12. Commit origin-specific membership snapshot.
+        // NetworkManager handles its own membership/revision rollback
+        // if updateChannelState() fails.
+
+        const applied =
+            networkManager.applyChannelMembershipSnapshot(
+                channelState.channel,
+                originServerId,
+                channelState.revision,
+                resolvedMembers
+            );
+
+        if (!applied) {
+            throw new Error(
+                'CHANNEL_STATE revision changed during application'
+            );
+        }
 
         console.log(
             `[IRIS] ← CHANNEL_STATE APPLIED ` +
             `${channelState.channel} ` +
+            `origin=${originServerId} ` +
+            `revision=${channelState.revision} ` +
             `members=${members.length} ` +
-            `servers=${servers.length} ` +
-            `operators=${operators.length} ` +
-            `voiced=${voiced.length}`
+            `servers=${servers.length}`
         );
 
-        // 10. Propagate canonical state to remaining peers
+        // 13. Propagate the same origin snapshot.
+        // Never convert it into an aggregate channel snapshot.
 
         const peerConnections = connection.manager.connections;
 
@@ -418,14 +510,17 @@ module.exports = function handleChannelState(connection, frame) {
 
                 try {
                     const messageId = frame.messageId;
-                    const sequence = nextConnection.nextSendSequence();
+                    const sequence =
+                        nextConnection.nextSendSequence();
 
                     const nextFrame = encodeChannelState(
                         {
                             channel: channelState.channel,
-                            topic: channel.topic ?? null,
-                            state: mergedState,
-                            ownerServerId: channel.ownerServerId,
+                            topic: channelState.topic ?? null,
+                            state: propagatedState,
+                            ownerServerId: channelState.ownerServerId ?? null,
+                            originServerId,
+                            revision: channelState.revision,
                             servers,
                             members
                         },
@@ -449,7 +544,7 @@ module.exports = function handleChannelState(connection, frame) {
         return true;
 
     } catch (error) {
-        // 11. Rollback
+        // 14. Rollback channel state
 
         if (createdChannel && channel) {
             const channels =

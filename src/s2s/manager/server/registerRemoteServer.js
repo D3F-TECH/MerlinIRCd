@@ -90,10 +90,58 @@ module.exports = function registerRemoteServer(manager, connection) {
 
     console.log(`[IRIS] Server registered/reconnected: ${serverId}`);
 
-    manager.propagateServer(
-        server,
-        connection
+    console.log(`[IRIS] Server registered/reconnected: ${serverId}`);
+
+// Synkronoi jo tunnetut etäpalvelimet uudelle peerille.
+// Uusi peer tavoittaa kaikki nämä tämän palvelimen kautta.
+for (const knownServer of manager.networkState.values()) {
+    if (
+        !knownServer.serverId ||
+        knownServer.serverId === manager.serverId ||
+        knownServer.serverId === serverId ||
+        knownServer.local
+    ) {
+        continue;
+    }
+
+    const routeConnection = knownServer.connection;
+
+    if (
+        !routeConnection ||
+        routeConnection.state !== STATES.CONNECTED ||
+        routeConnection.socket.destroyed
+    ) {
+        continue;
+    }
+
+    const sent = connection.sendServer(
+        {
+            serverId: knownServer.serverId,
+            serverName: knownServer.serverName,
+            serverRole: knownServer.role || 'server',
+            parentServerId: manager.serverId,
+            hopCount: 2
+        },
+        'introduce'
     );
 
-    return true;
+    if (!sent) {
+        console.error(
+            `[IRIS] Failed to sync known server: ` +
+            `${knownServer.serverId} -> ${serverId}`
+        );
+    } else {
+        console.log(
+            `[IRIS] Synced known server ${knownServer.serverId} ` +
+            `to ${serverId}`
+        );
+    }
+}
+
+manager.propagateServer(
+    server,
+    connection
+);
+
+return true;
 };

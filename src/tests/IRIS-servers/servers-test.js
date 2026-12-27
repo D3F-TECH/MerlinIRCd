@@ -473,93 +473,82 @@ function seedRemoteClients() {
 }
 
 
-    function sendChannelState() {
-        for (const server of SERVERS) {
-            const client =
-                networkManager.getClient(
-                    server.serverId,
-                    server.clientId
-                );
+function sendChannelState() {
+    for (const server of SERVERS) {
+        const client =
+            networkManager.getClient(
+                server.serverId,
+                server.clientId
+            );
 
-            if (!client) {
-                throw new Error(
-                    `Missing client before CHANNEL_STATE: ` +
-                    `${server.serverId}:${server.clientId}`
-                );
-            }
-
-            networkManager.addClientToChannel(
-                CHANNEL_NAME,
-                client
+        if (!client) {
+            throw new Error(
+                `Missing client before CHANNEL_STATE: ` +
+                `${server.serverId}:${server.clientId}`
             );
         }
 
-        const members =
-            SERVERS.map(
-                server => ({
-                    clientId:
-                        server.clientId,
-
-                    nick:
-                        server.nick,
-
-                    serverId:
-                        server.serverId
-                })
-            );
-
-        const state =
-            channel.getState();
-
-        for (const connection of manager.connections) {
-            if (
-                connection.state !==
-                    STATES.CONNECTED ||
-                connection.socket.destroyed
-            ) {
-                continue;
-            }
-
-            const messageId =
-                require('node:crypto')
-                    .randomBytes(16);
-
-            const sequence =
-                connection.nextSendSequence();
-
-            const frame =
-                encodeChannelState(
-                    {
-                        channel:
-                            CHANNEL_NAME,
-
-                        topic:
-                            channel.getTopic(),
-
-                        state,
-
-                        ownerServerId:
-                            'iris-01',
-
-                        servers:
-                            SERVERS.map(
-                                server =>
-                                    server.serverId
-                            ),
-
-                        members
-                    },
-
-                    messageId,
-                    sequence
-                );
-
-            connection.sendTrackedFrame(
-                frame,
-                messageId
-            );
-        }
+        networkManager.addClientToChannel(
+            CHANNEL_NAME,
+            client
+        );
     }
+
+    // Tämä worker lähettää vain oman origininsa jäsenyyden.
+    const originMembers =
+        SERVERS
+            .filter(server => server.serverId === serverId)
+            .map(server => ({
+                clientId: server.clientId,
+                nick: server.nick,
+                serverId: server.serverId
+            }));
+
+    const state = channel.getState();
+
+    const revision =
+        networkManager.nextChannelStateRevision(
+            CHANNEL_NAME,
+            serverId
+        );
+
+    for (const connection of manager.connections) {
+        if (
+            connection.state !== STATES.CONNECTED ||
+            connection.socket.destroyed
+        ) {
+            continue;
+        }
+
+        const messageId =
+            require('node:crypto').randomBytes(16);
+
+        const sequence =
+            connection.nextSendSequence();
+
+        const frame = encodeChannelState(
+            {
+                channel: CHANNEL_NAME,
+                topic: channel.getTopic(),
+                state,
+                ownerServerId: 'iris-01',
+
+                originServerId: serverId,
+                revision,
+
+                servers: [serverId],
+                members: originMembers
+            },
+            messageId,
+            sequence
+        );
+
+        connection.sendTrackedFrame(
+            frame,
+            messageId
+        );
+    }
+}
 
 
 function snapshot() {
