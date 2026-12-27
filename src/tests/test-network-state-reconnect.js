@@ -45,9 +45,22 @@ function createConnection(serverId, options = {}) {
             serverName: serverId,
             serverRole: 'server'
         },
+
         state: options.state || STATES.CONNECTED,
+
         socket: {
             destroyed: options.destroyed || false
+        },
+
+        sentServers: [],
+
+        sendServer(server, action) {
+            this.sentServers.push({
+                server,
+                action
+            });
+
+            return true;
         }
     };
 }
