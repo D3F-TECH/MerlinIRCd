@@ -1,5 +1,6 @@
 // node src/tests/channel-sync/channel-state-resync-test.js
-
+const NetworkState =
+    require('../../s2s/network/state');
 const assert = require('assert');
 const crypto = require('crypto');
 
@@ -43,10 +44,21 @@ function sendChannelState(
         crypto.randomBytes(16)
     );
 
+    const receivingNetworkState =
+        new NetworkState(remoteServerId);
+
+    receivingNetworkState.addServer({
+        serverId: data.originServerId,
+        local: false,
+        parentServerId: remoteServerId,
+        hopCount: 1
+    });
+
     return handleChannelState(
         {
             manager: {
-                networkManager
+                networkManager,
+                networkState: receivingNetworkState
             },
             remote: {
                 serverId: remoteServerId
@@ -100,6 +112,16 @@ function assertChannel(
 
 const networkManager =
     new NetworkManager();
+
+    const networkState =
+    new NetworkState('iris-01');
+
+networkState.addServer({
+    serverId: 'iris-02',
+    local: false,
+    parentServerId: 'iris-01',
+    hopCount: 1
+});
 
 const iris01 = 'iris-01';
 const iris02 = 'iris-02';
@@ -336,30 +358,28 @@ console.log(
     '[PASS] CHANNEL_STATE-synkronointi onnistui molemmille kanaville'
 );
 
-
 /*
  * ------------------------------------------------------------
  * RESYNKRONOINTI
+ * ------------------------------------------------------------
  *
  * #ninni-test-channel:
- *   Ninni jää
- *   Niinuska poistuu
- *   Nipukka liittyy
+ *   iris-01: Ninni + Nipukka
+ *   iris-02: tyhjä snapshot (Niinuska poistuu)
  *
  * #miina-test-channel:
- *   Miina jää
- *   Nipukka poistuu
- *   Ninni liittyy
+ *   iris-01: Ninni (Nipukka poistuu)
+ *   iris-02: Miina
  * ------------------------------------------------------------
  */
 
 const ninniResync = {
     channel: '#ninni-test-channel',
     topic: 'Ninnin testikanava',
-    ownerServerId: iris02,
-    servers: [
-        iris01
-    ],
+    ownerServerId: iris01,
+    originServerId: iris01,
+    revision: 2,
+    servers: [iris01],
     members: [
         {
             serverId: iris01,
@@ -379,20 +399,29 @@ const ninniResync = {
     }
 };
 
+const ninniRemoteResync = {
+    channel: '#ninni-test-channel',
+    topic: 'Ninnin testikanava',
+    ownerServerId: iris01,
+    originServerId: iris02,
+    revision: 2,
+    servers: [],
+    members: [],
+    state: {
+        state: 'active',
+        modes: [],
+        operators: []
+    }
+};
+
 const miinaResync = {
     channel: '#miina-test-channel',
     topic: 'Miinan testikanava',
-    ownerServerId: iris02,
-    servers: [
-        iris01,
-        iris02
-    ],
+    ownerServerId: iris01,
+    originServerId: iris01,
+    revision: 2,
+    servers: [iris01],
     members: [
-        {
-            serverId: iris02,
-            clientId: miina.clientId,
-            nick: miina.nick
-        },
         {
             serverId: iris01,
             clientId: ninni.clientId,
@@ -406,25 +435,44 @@ const miinaResync = {
     }
 };
 
-assert.strictEqual(
-    sendChannelState(
-        networkManager,
-        iris02,
-        ninniResync
-    ),
-    true
-);
+const miinaRemoteResync = {
+    channel: '#miina-test-channel',
+    topic: 'Miinan testikanava',
+    ownerServerId: iris01,
+    originServerId: iris02,
+    revision: 2,
+    servers: [iris02],
+    members: [
+        {
+            serverId: iris02,
+            clientId: miina.clientId,
+            nick: miina.nick
+        }
+    ],
+    state: {
+        state: 'active',
+        modes: [],
+        operators: []
+    }
+};
 
-assert.strictEqual(
-    sendChannelState(
-        networkManager,
-        iris02,
-        miinaResync
-    ),
-    true
-);
-
-
+for (const snapshot of [
+    ninniResync,
+    ninniRemoteResync,
+    miinaResync,
+    miinaRemoteResync
+]) {
+    assert.strictEqual(
+        sendChannelState(
+            networkManager,
+            snapshot.originServerId === iris01
+                ? iris02
+                : iris01,
+            snapshot
+        ),
+        true
+    );
+}
 /*
  * ------------------------------------------------------------
  * RESYNKRONOINNIN TARKISTUS
@@ -435,7 +483,7 @@ const ninniChannel =
     assertChannel(
         networkManager,
         '#ninni-test-channel',
-        iris02,
+        iris01,
         [iris01],
         2
     );
@@ -444,11 +492,10 @@ const miinaChannel =
     assertChannel(
         networkManager,
         '#miina-test-channel',
-        iris02,
+        iris01,
         [iris01, iris02],
         2
     );
-
 
 /*
  * Ninni-kanava
