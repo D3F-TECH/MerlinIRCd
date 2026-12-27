@@ -1,5 +1,41 @@
 # things to do list – Finalizing prod v1 Roadmap
 
+### BUGs
+
+## KICK – kolmen palvelimen TCP-testin ongelman syy
+
+**Testi:** `three-server-kick-test.js`  
+**Tila:** Ongelman syy tunnistettu, korjaus avoinna.
+
+ Havaittu ongelma:
+
+KICK-viesti välittyy kolmen palvelimen verkossa oikein:
+
+1. `iris-01` lähettää KICK-viestin palvelimelle `iris-02`.
+2. `iris-02` välittää saman viestin palvelimelle `iris-03`.
+3. `iris-03` käsittelee KICKin ja poistaa kohdeasiakkaan kanavalta.
+
+KICKin jälkeen verkossa saapuu kuitenkin vanha `CHANNEL_STATE`-tilannekuva, joka sisältää edelleen poistetun asiakkaan.
+
+Juurisyy:
+
+`CHANNEL_STATE` käsittelee saapuvan tilannekuvan kanavan täydellisenä tilan korvaavana päivityksenä. Nykyisessä protokollassa ei ole käytössä revisionumeroa tai muuta järjestysmekanismia, jolla vastaanottaja voisi tunnistaa vanhentuneen tilannekuvan.
+
+Tämän seurauksena vanha `CHANNEL_STATE` voi palauttaa KICKillä poistetun asiakkaan kanavan jäseneksi.
+
+Ongelma liittyy eri yhteyksien ja palvelinten välillä kulkevien tilapäivitysten järjestykseen. TCP takaa järjestyksen yksittäisen yhteyden sisällä, mutta ei takaa tapahtumien globaalia järjestystä koko palvelinverkossa.
+
+ Korjauksen vaatimukset:
+
+- Vanha `CHANNEL_STATE` ei saa kumota uudempaa KICK-tapahtumaa.
+- KICKin pitää poistaa jäsen kaikilta palvelimilta.
+- Myöhempi hyväksytty JOIN saa lisätä asiakkaan takaisin kanavalle.
+- KICK ei saa katkaista kohdeasiakkaan IRC-yhteyttä tai poistaa asiakasta palvelimen asiakasrekisteristä.
+- Korjaus ei saa heikentää KICK-viestin alkuperän, oikeuksien tai kohdeasiakkaan validointia.
+
+Tämä ongelma koskee `three-server-kick-test.js`-testissä havaittua kanavatilan synkronointia.
+
+
 ### 10.4 Channel Modes 
 - 🟡 +m – Moderated channel.
 - 🟡 +n – No external messages.
