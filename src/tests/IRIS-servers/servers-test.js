@@ -600,6 +600,22 @@ function snapshot() {
     return {
         serverId,
 
+
+    channelStateRevisions: {
+        iris01: networkManager.getChannelStateRevision(
+            CHANNEL_NAME,
+            'iris-01'
+        ),
+        iris02: networkManager.getChannelStateRevision(
+            CHANNEL_NAME,
+            'iris-02'
+        ),
+        iris03: networkManager.getChannelStateRevision(
+            CHANNEL_NAME,
+            'iris-03'
+        )
+    },
+
         connectedPeers:
             [...manager.connections]
                 .filter(
@@ -1180,10 +1196,11 @@ async function runParentTest() {
             );
         }
 
-        await rpc(
-            workers.get('iris-02'),
-            'send-state'
-        );
+await Promise.all(
+    [...workers.values()].map(worker =>
+        rpc(worker, 'send-state')
+    )
+);
 
         await waitUntil(
             async () => {
@@ -1355,10 +1372,12 @@ assert.equal(
             'seed'
         );
 
-        await rpc(
-            workers.get('iris-02'),
-            'send-state'
-        );
+// Jokainen palvelin lähettää oman origin-kohtaisen tilansa.
+await Promise.all(
+    [...workers.values()].map(worker =>
+        rpc(worker, 'send-state')
+    )
+);
 
         await waitUntil(
             async () => {
@@ -1625,12 +1644,12 @@ console.log(
             );
         }
 
-        // iris-02 becomes the state source again.
-        await rpc(
-            workers.get('iris-02'),
-            'send-state'
-        );
-
+// Jokainen palvelin lähettää oman origin-kohtaisen tilansa.
+await Promise.all(
+    [...workers.values()].map(worker =>
+        rpc(worker, 'send-state')
+    )
+);
         await waitUntil(
             async () => {
                 const snapshots =
