@@ -387,61 +387,58 @@ async function runWorker() {
         }
     }
 
-    function sendChannelState() {
-        for (const server of SERVERS) {
-            const client = networkManager.getClient(
-                server.serverId,
-                server.clientId
-            );
+function sendChannelState() {
+    // Lähettävä palvelin julkaisee vain oman jäsenyytensä.
+    networkManager.addClientToChannel(
+        CHANNEL_NAME,
+        localEntry
+    );
 
-            if (!client) {
-                throw new Error(
-                    `Missing client before CHANNEL_STATE: ` +
-                    `${server.serverId}:${server.clientId}`
-                );
-            }
+    const originMembers = [{
+        clientId: definition.clientId,
+        nick: definition.nick,
+        serverId
+    }];
 
-            networkManager.addClientToChannel(
-                CHANNEL_NAME,
-                client
-            );
+    const state = channel.getState();
+
+    const revision =
+        networkManager.nextChannelStateRevision(
+            CHANNEL_NAME,
+            serverId
+        );
+
+    for (const connection of manager.connections) {
+        if (
+            connection.state !== STATES.CONNECTED ||
+            connection.socket.destroyed
+        ) {
+            continue;
         }
 
-        const members = SERVERS.map(server => ({
-            clientId: server.clientId,
-            nick: server.nick,
-            serverId: server.serverId
-        }));
+        const messageId = crypto.randomBytes(16);
+        const sequence = connection.nextSendSequence();
 
-        const state = channel.getState();
+        const frame = encodeChannelState(
+            {
+                channel: CHANNEL_NAME,
+                topic: channel.getTopic(),
+                state,
+                ownerServerId: 'iris-01',
 
-        for (const connection of manager.connections) {
-            if (
-                connection.state !== STATES.CONNECTED ||
-                connection.socket.destroyed
-            ) {
-                continue;
-            }
+                originServerId: serverId,
+                revision,
 
-            const messageId = crypto.randomBytes(16);
-            const sequence = connection.nextSendSequence();
+                servers: [serverId],
+                members: originMembers
+            },
+            messageId,
+            sequence
+        );
 
-            const frame = encodeChannelState(
-                {
-                    channel: CHANNEL_NAME,
-                    topic: channel.getTopic(),
-                    state,
-                    ownerServerId: 'iris-01',
-                    servers: SERVERS.map(server => server.serverId),
-                    members
-                },
-                messageId,
-                sequence
-            );
-
-            connection.sendTrackedFrame(frame, messageId);
-        }
+        connection.sendTrackedFrame(frame, messageId);
     }
+}
 
     function snapshot() {
         const remoteChannel = networkManager.getChannel(CHANNEL_NAME);
