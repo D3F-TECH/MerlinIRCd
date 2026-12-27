@@ -118,17 +118,11 @@ module.exports = function handleQuit(
             quit.clientId
         );
 
-        // Remove the client from this server's client registry.
-networkManager.removeClient(
-    quit.serverId,
-    quit.clientId
-);
-
-// Remove the client from the remote-client routing registry.
-manager.remoteClients.remove(
-    quit.serverId,
-    quit.clientId
-);
+        // Remove the client from the remote-client routing registry.
+        manager.remoteClients?.remove?.(
+            quit.serverId,
+            quit.clientId
+        );
 
         // Preserve the original message ID for deduplication.
         const messageId =
