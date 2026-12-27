@@ -5,6 +5,9 @@ const crypto = require('crypto');
 const NetworkManager =
     require('../../s2s/network-manager/network-manager');
 
+const NetworkState =
+    require('../../s2s/network/state');
+
 const handleChannelState =
     require('../../s2s/connection/handlers/channel-state');
 
@@ -17,6 +20,12 @@ const {
 } = require('../../s2s/protocol/frame/frame');
 
 const CHANNEL_NAME = '#three-server-test';
+
+const SERVER_IDS = [
+    'iris-01',
+    'iris-02',
+    'iris-03'
+];
 
 function createClient(serverId, clientId, nick) {
     return {
@@ -36,10 +45,23 @@ function sendChannelState(networkManager, remoteServerId, data) {
         crypto.randomBytes(16)
     );
 
+    const receivingNetworkState =
+        new NetworkState(remoteServerId);
+
+    if (data.originServerId !== remoteServerId) {
+        receivingNetworkState.addServer({
+            serverId: data.originServerId,
+            local: false,
+            parentServerId: remoteServerId,
+            hopCount: 1
+        });
+    }
+
     return handleChannelState(
         {
             manager: {
-                networkManager
+                networkManager,
+                networkState: receivingNetworkState
             },
             remote: {
                 serverId: remoteServerId
@@ -49,6 +71,34 @@ function sendChannelState(networkManager, remoteServerId, data) {
             payload: encoded.subarray(HEADER_SIZE)
         }
     );
+}
+
+function createSnapshot(originServerId, revision, client) {
+    const members = client
+        ? [{
+            clientId: client.clientId,
+            nick: client.nick,
+            serverId: originServerId
+        }]
+        : [];
+
+    return {
+        channel: CHANNEL_NAME,
+        topic: 'Three server synchronization test',
+        ownerServerId: 'iris-01',
+        originServerId,
+        revision,
+        servers: members.length > 0 ? [originServerId] : [],
+        members,
+        state: {
+            state: 'active',
+            modes: [],
+            key: null,
+            limit: null,
+            operators: [],
+            voiced: []
+        }
+    };
 }
 
 function assertChannel(networkManager, expectedMembers) {
@@ -76,7 +126,8 @@ function assertChannel(networkManager, expectedMembers) {
 
     assert.deepStrictEqual(
         [...channel.servers].sort(),
-        ['iris-01', 'iris-02', 'iris-03']
+        [...SERVER_IDS].sort(),
+        'Kaikkien kolmen origin-palvelimen pitää näkyä kanavalla'
     );
 
     return channel;
@@ -87,14 +138,12 @@ function runTest() {
 
     const networkManager = new NetworkManager();
 
-    // Kolme käyttäjää, jokainen eri palvelimella.
     const clients = [
         createClient('iris-01', 'client-ninni', 'Ninni'),
         createClient('iris-02', 'client-niinuska', 'Niinuska'),
         createClient('iris-03', 'client-nipukka', 'Nipukka')
     ];
 
-    // Rekisteröi käyttäjät ja käytä rekisterin palauttamia olioita.
     const registeredClients = clients.map(client => {
         const registered = networkManager.addClient(client);
 
@@ -107,7 +156,6 @@ function runTest() {
         return registered;
     });
 
-    // Varmista, että kaikki kolme löytyvät rekisteristä.
     for (const client of registeredClients) {
         assert.strictEqual(
             networkManager.getClient(
@@ -120,46 +168,50 @@ function runTest() {
 
     console.log('[PASS] All three remote clients registered');
 
-    const members = registeredClients.map(client => ({
-        clientId: client.clientId,
-        nick: client.nick,
-        serverId: client.serverId
-    }));
+    const [ninni, niinuska, nipukka] = registeredClients;
 
-    const channelState = {
-        channel: CHANNEL_NAME,
-        topic: 'Three server synchronization test',
-        ownerServerId: 'iris-01',
-        servers: [
-            'iris-01',
-            'iris-02',
-            'iris-03'
-        ],
-        members,
-        state: {
-            state: 'active',
-            modes: [],
-            key: null,
-            limit: null,
-            operators: [],
-            voiced: []
+    const snapshots = [
+        {
+            remoteServerId: 'iris-02',
+            data: createSnapshot('iris-01', 1, ninni)
+        },
+        {
+            remoteServerId: 'iris-01',
+            data: createSnapshot('iris-02', 1, niinuska)
+        },
+        {
+            remoteServerId: 'iris-01',
+            data: createSnapshot('iris-03', 1, nipukka)
         }
-    };
+    ];
 
-    // Ensimmäinen CHANNEL_STATE.
-    const result = sendChannelState(
-        networkManager,
-        'iris-01',
-        channelState
-    );
+    for (const snapshot of snapshots) {
+        const result = sendChannelState(
+            networkManager,
+            snapshot.remoteServerId,
+            snapshot.data
+        );
 
-    assert.strictEqual(result, true);
+        assert.strictEqual(
+            result,
+            true,
+            `CHANNEL_STATE origin=${snapshot.data.originServerId} epäonnistui`
+        );
 
-    console.log('[PASS] CHANNEL_STATE received');
+        console.log(
+            `[PASS] CHANNEL_STATE received from ${snapshot.data.originServerId}`
+        );
+    }
+
+    const expectedMembers = [
+        ninni,
+        niinuska,
+        nipukka
+    ];
 
     const channel = assertChannel(
         networkManager,
-        members
+        expectedMembers
     );
 
     console.log('[PASS] All three users present');
@@ -174,26 +226,31 @@ function runTest() {
 
     assert.strictEqual(
         channel.topic,
-        channelState.topic
+        'Three server synchronization test'
     );
 
     console.log('[PASS] Channel topic preserved');
 
-    // Lähetä sama tila uudelleen.
-    const secondResult = sendChannelState(
-        networkManager,
-        'iris-01',
-        channelState
-    );
+    // Toista kaikki kolme snapshotia samoilla revisioilla.
+    // Samojen revisioiden uudelleenlähetys ei saa monistaa jäseniä.
+    for (const snapshot of snapshots) {
+        const result = sendChannelState(
+            networkManager,
+            snapshot.remoteServerId,
+            snapshot.data
+        );
 
-    assert.strictEqual(secondResult, true);
+        assert.strictEqual(result, true);
+    }
 
     assertChannel(
         networkManager,
-        members
+        expectedMembers
     );
 
-    console.log('[PASS] Repeated CHANNEL_STATE does not duplicate members');
+    console.log(
+        '[PASS] Repeated CHANNEL_STATE does not duplicate members'
+    );
 
     console.log(
         '[IRIS TEST] THREE SERVER CHANNEL STATE: ALL PASS'

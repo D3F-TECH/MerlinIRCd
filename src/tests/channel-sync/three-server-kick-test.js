@@ -321,6 +321,8 @@ function createWorker(serverId) {
         }
     }
 
+    let channelStateRevision = 0;
+
     function sendChannelState() {
         addAllClientsToChannel();
 
@@ -334,7 +336,6 @@ function createWorker(serverId) {
             );
         }
 
-        // Ninni on kanavan operaattori.
         const kicker = networkManager.getClient(
             'iris-01',
             'ninni-id'
@@ -346,27 +347,45 @@ function createWorker(serverId) {
             );
         }
 
+        // Ninni on kanavan operaattori.
         networkChannel.addOperator(kicker);
 
-        const members = [...networkChannel.clients].map(client => ({
-            clientId: client.clientId || client.id,
-            serverId: client.serverId,
-            nick: client.nick,
-            user: client.user,
-            host: client.host
-        }));
+        // CHANNEL_STATE sisältää vain tämän palvelimen jäsenet.
+        const members = [...networkChannel.clients]
+            .filter(client => client.serverId === serverId)
+            .map(client => ({
+                clientId: client.clientId || client.id,
+                serverId: client.serverId,
+                nick: client.nick,
+                user: client.user,
+                host: client.host
+            }));
 
         const state = networkChannel.getState();
 
-        state.operators = [...networkChannel.operators].map(client => ({
-            serverId: client.serverId,
-            clientId: client.clientId || client.id
-        }));
+        // Operaattorit ja ääniroolit rajataan samaan originiin.
+        state.operators = [...networkChannel.operators]
+            .filter(client => client.serverId === serverId)
+            .map(client => ({
+                serverId: client.serverId,
+                clientId: client.clientId || client.id
+            }));
 
-        state.voiced = [...networkChannel.voiced].map(client => ({
-            serverId: client.serverId,
-            clientId: client.clientId || client.id
-        }));
+        state.voiced = [...networkChannel.voiced]
+            .filter(client => client.serverId === serverId)
+            .map(client => ({
+                serverId: client.serverId,
+                clientId: client.clientId || client.id
+            }));
+
+        const snapshot = {
+            channel: CHANNEL_NAME,
+            state,
+            originServerId: serverId,
+            revision: ++channelStateRevision,
+            servers: members.length > 0 ? [serverId] : [],
+            members
+        };
 
         for (const connection of manager.connections) {
             if (connection.state !== STATES.CONNECTED) {
@@ -377,12 +396,7 @@ function createWorker(serverId) {
             const sequence = connection.nextSendSequence();
 
             const frame = encodeChannelState(
-                {
-                    channel: CHANNEL_NAME,
-                    state,
-                    servers: networkChannel.getServers(),
-                    members
-                },
+                snapshot,
                 messageId,
                 sequence
             );
