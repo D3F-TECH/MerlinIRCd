@@ -4,44 +4,23 @@ module.exports = function removeClientsByConnection(
     manager,
     connection
 ) {
-    const emptiedChannels = new Set();
-
-    for (const [key, client] of manager.clients) {
+    for (const client of manager.clients.values()) {
         if (client.connection !== connection) {
             continue;
         }
 
-        // Poista asiakkaan jäsenyydet kaikista kanavista.
-        for (const [channelName, channel] of manager.channels) {
-            if (!channel.clients.has(client)) {
-                continue;
-            }
-
-            manager.removeClientFromChannel(
-                channelName,
-                client
-            );
-
-            const updatedChannel =
-                manager.getChannel(channelName);
-
-            if (
-                !updatedChannel ||
-                updatedChannel.clients.size === 0
-            ) {
-                emptiedChannels.add(channelName);
-            }
-        }
-
-        manager.clients.delete(key);
+        // TCP-katkos ei ole asiakkaan QUIT.
+        // Säilytä jäsenyydet automaattista palautusta varten.
+        client.connection = null;
 
         console.log(
-            `[IRIS] Disconnected client route ` +
+            `[IRIS] Detached client route ` +
             `${client.nick || '*'} ` +
             `(${client.clientId || client.id || 'unknown'}); ` +
-            `channel membership removed`
+            `membership retained for recovery`
         );
     }
 
-    return [...emptiedChannels];
+    // Säilytetään vanha palautusarvon sopimus.
+    return [];
 };

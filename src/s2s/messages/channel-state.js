@@ -16,7 +16,7 @@ const FIELDS = {
     OWNER_SERVER_ID: 0x04,
     SERVER_ID: 0x05,
     MEMBER: 0x06,
-    REVISION: 0x07
+ //   REVISION: 0x07
 };
 
 const MEMBER_FIELDS = {
@@ -189,7 +189,7 @@ function encodeChannelState({
     ownerServerId = null,
     servers = [],
     members = [],
-    revision
+  //  revision
 }, messageId, sequence = 0n) {
     if (!channel) {
         throw new Error(
@@ -197,11 +197,11 @@ function encodeChannelState({
         );
     }
 
-    if (!Number.isSafeInteger(revision) || revision < 0) {
+  /*  if (!Number.isSafeInteger(revision) || revision < 0) {
     throw new Error(
         'IRIS CHANNEL_STATE requires a valid revision'
     );
-}
+}*/
 
     if (!Buffer.isBuffer(messageId) || messageId.length !== 16) {
         throw new TypeError(
@@ -221,11 +221,11 @@ const fields = [
         value: typeof state === 'object' && state !== null
             ? JSON.stringify(state)
             : state
-    },
+    },/*
     {
         type: FIELDS.REVISION,
         value: String(revision)
-    }
+    }*/
 ];
 
     if (topic !== null) {
@@ -276,20 +276,19 @@ const channelState = {
     topic: null,
     state: null,
     ownerServerId: null,
-    revision: null,
+   // revision: null,
     servers: [],
     members: []
 };
 
-    const seen = new Set();
+const seen = new Set();
 
 for (const field of fields) {
     switch (field.type) {
         case FIELDS.CHANNEL:
         case FIELDS.TOPIC:
         case FIELDS.STATE:
-        case FIELDS.OWNER_SERVER_ID:
-        case FIELDS.REVISION: {
+        case FIELDS.OWNER_SERVER_ID: {
             if (seen.has(field.type)) {
                 throw new Error(
                     `IRIS CHANNEL_STATE duplicate field: 0x${field.type.toString(16)}`
@@ -320,25 +319,6 @@ for (const field of fields) {
                 case FIELDS.OWNER_SERVER_ID:
                     channelState.ownerServerId = value;
                     break;
-
-                case FIELDS.REVISION: {
-                    if (!/^(0|[1-9]\d*)$/.test(value)) {
-                        throw new Error(
-                            'IRIS CHANNEL_STATE invalid revision'
-                        );
-                    }
-
-                    const revision = Number(value);
-
-                    if (!Number.isSafeInteger(revision)) {
-                        throw new Error(
-                            'IRIS CHANNEL_STATE revision exceeds safe integer range'
-                        );
-                    }
-
-                    channelState.revision = revision;
-                    break;
-                }
             }
 
             break;
@@ -367,11 +347,11 @@ for (const field of fields) {
         );
     }
 
-    if (channelState.revision === null) {
+  /*  if (channelState.revision === null) {
     throw new Error(
         'IRIS CHANNEL_STATE missing revision'
     );
-}
+}*/
 
     if (
         channelState.state === null ||

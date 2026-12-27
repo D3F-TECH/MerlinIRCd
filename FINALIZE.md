@@ -211,3 +211,43 @@ CTCP ACTION mahdollistaa IRC-clientin `/me`-toiminnon, jolla käyttäjä lähett
 - 🟡 ACTION-viestien oikea välitys S2S-verkon kautta
 - 🟡 Tavallisen PRIVMSG-toiminnan säilyminen
 - 🟡 CTCP ACTION -toiminnan yhteensopivuustestaus IRC-clientien kanssa
+
+-------------------------
+
+## 6. REVISION eli Hajautetun kanavatilan versionhallinta
+
+Tila: Siirretty myöhempään kehitykseen
+Kohde: S2S-kanavatilan synkronointi
+
+### 6.1 Mikä?
+
+Toteuttaa kanavakohtainen versionhallinta, jolla estetään vanhentuneiden CHANNEL_STATE-viestien aiheuttamat virheelliset tilapäivitykset palvelinten välisessä synkronoinnissa, uudelleenyhdistämisessä ja verkon palautumisessa.
+Tavoitteena on varmistaa kanavatilan luotettava synkronointi usean IRIS-palvelimen välillä.
+
+### 6.2 Nykytilanne
+
+Nykyinen S2S-arkkitehtuuri tukee kanavatietojen välittämistä palvelinten välillä.
+Kanavatilan synkronoinnissa ei kuitenkaan vielä ole kattavaa hajautettua versionhallinta- ja ristiriitojen ratkaisumekanismia.
+Vastaanotettu CHANNEL_STATE voi korvata paikallisen kanavatilan ilman luotettavaa tapaa varmistaa, onko saapuva tila uudempi tai onko verkossa tapahtunut samanaikaisia muutoksia.
+
+### 6.3 Myöhemmin toteutettavat asiat
+
+Seuraavat ominaisuudet siirretään myöhempään kehitykseen:
+
+Kanavakohtainen tilan versionhallinta.
+Vanhentuneiden CHANNEL_STATE-päivitysten tunnistaminen.
+Eri palvelimilla samanaikaisesti tehtyjen muutosten ristiriitojen ratkaisu.
+Version säilyttäminen tilan välityksessä palvelimelta toiselle.
+Versionhallinta uudelleenyhdistämisen ja verkon palautumisen yhteydessä.
+Kolmen palvelimen synkronointi- ja ristiriitatestit.
+
+### 6.4 Ennen toteutusta ratkaistavat arkkitehtuurikysymykset
+
+Ennen toteutusta on määriteltävä:
+
+Versionhallintamalli: Käytetäänkö esimerkiksi Lamport-kelloa, kenttäkohtaista versionhallintaa vai muuta hajautettua ratkaisua?
+Ristiriitojen ratkaisu: Miten eri palvelimilla samanaikaisesti tehdyt muutokset käsitellään?
+Omistajuus: Vaikuttaako kanavan omistava palvelin siihen, kuka voi muuttaa tai julkaista kanavan auktoritatiivisen tilan?
+Viestimuoto: Mitä versiotietoja CHANNEL_STATE-viesti sisältää?
+Palautuminen: Miten versiot sovitetaan yhteen yhteyskatkon, uudelleenyhdistämisen ja tilan uudelleensynkronoinnin jälkeen?
+Pelkkä numeerinen revision-laskuri ei yksin takaa oikeaa ristiriitojen ratkaisua tilanteessa, jossa useat palvelimet voivat muuttaa kanavatilaa itsenäisesti.

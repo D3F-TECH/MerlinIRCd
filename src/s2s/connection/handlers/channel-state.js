@@ -469,7 +469,7 @@ if (
     topic: channelState.topic,
     state: channelState.state,
     ownerServerId: channelState.ownerServerId,
-    revision: channelState.revision,
+   // revision: channelState.revision,
     servers: channelState.servers,
     members: channelState.members
 },

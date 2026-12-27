@@ -112,6 +112,11 @@ const registeredClient = networkManager.getClient(
 
 if (!registeredClient) {
     networkManager.addClient(remoteClient);
+} else {
+    registeredClient.nick = client.nick;
+    registeredClient.user = client.user || '';
+    registeredClient.host = client.host || '';
+    registeredClient.connection = remoteClient.connection;
 }
 
         console.log(
