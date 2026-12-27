@@ -4,7 +4,7 @@
 // --------------------------------------------------
 // IMPORTS
 // --------------------------------------------------
-
+const path = require('node:path');
 const {
     createClientConnectionHandler,
     createIrcServers
@@ -92,7 +92,19 @@ const status = require('./src/services/status');
 require('./src/services/logger');
 require('./src/services/metrics');
 
-const networkManager = new NetworkManager();
+const IRIS_DATA_DIR = path.resolve(
+    process.env.IRIS_DATA_DIR ||
+    path.join(process.cwd(), 'data')
+);
+
+const networkManager = new NetworkManager({
+    revisionFilePath: path.join(
+        IRIS_DATA_DIR,
+        's2s',
+        encodeURIComponent(S2S_SERVER_ID),
+        'channel-state-revisions.json'
+    )
+});
 
 // --------------------------------------------------
 // IRC ACCOUNT AUTHENTICATION

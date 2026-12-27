@@ -1,5 +1,8 @@
 // src/s2s/network-manager/network-manager.js
 
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
 
 const {
     addServer,
@@ -31,13 +34,140 @@ const {
 } = require('./channels');
 
 class NetworkManager {
-    constructor() {
-        this.servers = new Map();
-        this.clients = new Map();
-        this.channels = new Map();
-        this.channelStateRevisions = new Map();
-this.channelMembershipOrigins = new Map();
+constructor({ revisionFilePath = null } = {}) {
+    this.servers = new Map();
+    this.clients = new Map();
+    this.channels = new Map();
+    this.channelStateRevisions = new Map();
+    this.channelMembershipOrigins = new Map();
+
+    this.revisionFilePath = revisionFilePath;
+
+    if (this.revisionFilePath) {
+        this.loadChannelStateRevisions();
     }
+}
+
+loadChannelStateRevisions() {
+    const directory = path.dirname(this.revisionFilePath);
+
+    fs.mkdirSync(directory, {
+        recursive: true,
+        mode: 0o700
+    });
+
+    let content;
+
+    try {
+        content = fs.readFileSync(
+            this.revisionFilePath,
+            'utf8'
+        );
+    } catch (error) {
+        if (error.code === 'ENOENT') {
+            return;
+        }
+
+        throw error;
+    }
+
+    const data = JSON.parse(content);
+
+    if (
+        !data ||
+        data.version !== 1 ||
+        !data.revisions ||
+        typeof data.revisions !== 'object' ||
+        Array.isArray(data.revisions)
+    ) {
+        throw new Error(
+            'Invalid CHANNEL_STATE revision database'
+        );
+    }
+
+    for (const [key, revision] of Object.entries(data.revisions)) {
+        if (
+            typeof key !== 'string' ||
+            !key ||
+            !Number.isSafeInteger(revision) ||
+            revision <= 0
+        ) {
+            throw new Error(
+                `Invalid CHANNEL_STATE revision record: ${key}`
+            );
+        }
+
+        this.channelStateRevisions.set(key, revision);
+    }
+
+    fs.chmodSync(this.revisionFilePath, 0o600);
+}
+
+persistChannelStateRevisions(revisions = this.channelStateRevisions) {
+    if (!this.revisionFilePath) {
+        return;
+    }
+
+    const directory = path.dirname(this.revisionFilePath);
+
+    fs.mkdirSync(directory, {
+        recursive: true,
+        mode: 0o700
+    });
+
+    const data = JSON.stringify({
+        version: 1,
+        revisions: Object.fromEntries(revisions)
+    }, null, 2);
+
+    const temporaryPath =
+        `${this.revisionFilePath}.${process.pid}.` +
+        `${crypto.randomUUID()}.tmp`;
+
+    let fileDescriptor;
+
+    try {
+        fileDescriptor = fs.openSync(
+            temporaryPath,
+            'wx',
+            0o600
+        );
+
+        fs.writeFileSync(fileDescriptor, data, 'utf8');
+        fs.fsyncSync(fileDescriptor);
+        fs.closeSync(fileDescriptor);
+        fileDescriptor = undefined;
+
+        fs.renameSync(
+            temporaryPath,
+            this.revisionFilePath
+        );
+
+        fs.chmodSync(this.revisionFilePath, 0o600);
+
+        // Varmista myös hakemistomuutoksen tallentuminen.
+        const directoryDescriptor = fs.openSync(
+            directory,
+            'r'
+        );
+
+        try {
+            fs.fsyncSync(directoryDescriptor);
+        } finally {
+            fs.closeSync(directoryDescriptor);
+        }
+    } catch (error) {
+        if (fileDescriptor !== undefined) {
+            fs.closeSync(fileDescriptor);
+        }
+
+        try {
+            fs.unlinkSync(temporaryPath);
+        } catch {}
+
+        throw error;
+    }
+}
 
 nextChannelStateRevision(channelName, originServerId) {
     if (
@@ -50,13 +180,28 @@ nextChannelStateRevision(channelName, originServerId) {
     }
 
     const key = `${channelName}:${originServerId}`;
-    const revision = (this.channelStateRevisions.get(key) || 0) + 1;
+    const previousRevision =
+        this.channelStateRevisions.get(key) || 0;
+
+    const revision = previousRevision + 1;
 
     if (!Number.isSafeInteger(revision)) {
-        throw new Error(`CHANNEL_STATE revision exhausted: ${key}`);
+        throw new Error(
+            `CHANNEL_STATE revision exhausted: ${key}`
+        );
     }
 
-    this.channelStateRevisions.set(key, revision);
+    const nextRevisions =
+        new Map(this.channelStateRevisions);
+
+    nextRevisions.set(key, revision);
+
+    // Levykirjoitus onnistuu ennen kuin uusi revisionumero
+    // otetaan käyttöön muistissa.
+    this.persistChannelStateRevisions(nextRevisions);
+
+    this.channelStateRevisions = nextRevisions;
+
     return revision;
 }
 
@@ -188,11 +333,13 @@ applyChannelMembershipSnapshot(
             nextOrigins
         );
 
-        this.channelStateRevisions.set(key, revision);
+this.updateChannelState(channelName);
 
-        this.updateChannelState(channelName);
+// Tallenna myös vastaanotettu revisionumero.
+// Näin vastaanottaja säilyttää stale-suojan uudelleenkäynnistyksessä.
+this.persistChannelStateRevisions();
 
-        return true;
+return true;
     } catch (error) {
         channel.clients = previousClients;
         channel.servers = previousServers;

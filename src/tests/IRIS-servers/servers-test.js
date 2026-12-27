@@ -1,60 +1,12 @@
 /*
-
 // node src/tests/IRIS-servers/servers-test.js
-
-testit mitä tähän kuulkuuu:
-
-iris-03 kaatuu äkillisesti
-- Prosessi tapetaan ilman normaalia yhteyden sulkemista.
-- iris-02 tunnistaa yhteyden katkeamisen.
-- iris-02 poistaa iris-03:n yhteystiedot ja sen asiakkaat kanavatilasta.
-
-iris-02 kaatuu äkillisesti
-- Molemmat naapuripalvelimet havaitsevat yhteyden katkeamisen.
-- iris-01 ja iris-03 siivoavat katkenneeseen palvelimeen liittyvän tilan.
-- Testataan, ettei verkko väitä yhteyden olevan edelleen aktiivinen.
-
-Yhteys palautuu
-- Käynnistetään kaatunut palvelin uudelleen.
-- Muodostetaan TCP-S2S-yhteys uudelleen.
-- Tarkistetaan tunnistautuminen ja kanavatilan uudelleensynkronointi.
-
-Heartbeat / Ping timeout KESKEN
-- Testataan tilanne, jossa palvelin ei enää vastaa heartbeat-viesteihin.
-- Varmistetaan, että yhteys suljetaan aikakatkaisun jälkeen.
-
-# Läpäisty
- Recovery 1 + Recovery 2
-Recovery 1 – iris-03 kaatuu
-- ☑ Crash detection
-- ☑ Connection cleanup
-- ☑ Server offline
-- ☑ Client cleanup
-- ☑ Remote registry cleanup
-- ☑ Channel cleanup
-- ☑ Restart
-- ☑ Reconnect
-- ☑ Authentication
-- ☑ Channel resync
-Recovery 2 – iris-02 kaatuu
-- ☑ Crash detection molemmissa naapureissa
-- ☑ Connection cleanup molemmissa
-- ☑ Client cleanup molemmissa
-- ☑ Remote registry cleanup molemmissa
-- ☑ Channel cleanup molemmissa
-- ☑ Restart
-- ☑ Reconnect molempiin naapureihin
-- ☑ Authentication
-- ☑ Channel resync
-- ☑ Kaikkien kolmen palvelimen aktiivisen tilan tarkistus
-
-Yhteys palautuu
-- iris-03 käynnistettiin uudelleen ja yhdistettiin takaisin iris-02-palvelimeen.
--iris-02 käynnistettiin uudelleen ja yhdistettiin takaisin sekä iris-01- että iris-03-palvelimiin.
- -Molemmissa tapauksissa yhteydet palautuivat, tunnistautuminen onnistui ja kanavatila synkronoitiin uudelleen.
-
 */
 
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+let testDataDirectory;
 
 const assert = require('node:assert/strict');
 const net = require('node:net');
@@ -165,8 +117,14 @@ async function runWorker() {
         );
     }
 
-    const networkManager =
-        new NetworkManager();
+const networkManager = new NetworkManager({
+    revisionFilePath: path.join(
+        process.env.IRIS_DATA_DIR,
+        's2s',
+        encodeURIComponent(serverId),
+        'channel-state-revisions.json'
+    )
+});
 
     const trustRegistry =
         new TrustRegistry();
@@ -974,9 +932,7 @@ function waitWorkerReady(
     );
 }
 
-function startWorker(
-    serverId
-) {
+function startWorker(serverId) {
     return fork(
         __filename,
         [
@@ -984,6 +940,10 @@ function startWorker(
             serverId
         ],
         {
+            env: {
+                ...process.env,
+                IRIS_DATA_DIR: testDataDirectory
+            },
             stdio: [
                 'ignore',
                 'inherit',
@@ -1133,6 +1093,10 @@ async function runParentTest() {
 
     const ports =
         new Map();
+
+        testDataDirectory = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'iris-s2s-recovery-')
+);
 
     try {
         // ----------------------------------------------------
@@ -1734,6 +1698,17 @@ await Promise.all(
                     );
                 } catch {}
             }
+        }
+
+        // Remove persistent test data only after workers stop.
+        if (testDataDirectory) {
+            fs.rmSync(
+                testDataDirectory,
+                {
+                    recursive: true,
+                    force: true
+                }
+            );
         }
     }
 }
