@@ -5,6 +5,10 @@ const crypto = require('crypto');
 const {
     encodeQuit
 } = require('../../messages/quit.js');
+
+const {
+    encodeClientRemove
+} = require('../../messages/client-remove.js');
 const { STATES } = require('../states.js');
 
 const sendFrame =
@@ -38,8 +42,20 @@ function setupSocket(connection) {
         const manager = connection.manager;
         const networkManager = manager.networkManager;
 
-        // Poista vain katkenneeseen yhteyteen sidotut
-        // asiakkaat ja niiden paikalliset kanavajäsenyydet.
+        // Tallenna poistettavien asiakkaiden identiteetit
+        // ennen kuin paikallinen siivous poistaa ne rekisteristä.
+        const disconnectedClients = [
+            ...networkManager.clients.values()
+        ]
+            .filter(client => client.connection === connection)
+            .map(client => ({
+                serverId: client.serverId,
+                clientId: client.clientId || client.id
+            }))
+            .filter(client => client.serverId && client.clientId);
+
+        // Poista katkenneeseen yhteyteen sidotut asiakkaat
+        // ja niiden paikalliset kanavajäsenyydet.
         const emptiedChannels =
             networkManager.removeClientsByConnection(
                 connection
@@ -57,6 +73,51 @@ function setupSocket(connection) {
         manager.removeConnection(
             connection
         );
+
+        // Ilmoita muille naapureille katkenneen reitin
+        // kautta saavutettujen asiakkaiden poistumisesta.
+        for (const client of disconnectedClients) {
+            for (const nextConnection of manager.connections) {
+                if (
+                    nextConnection === connection ||
+                    nextConnection.state !== 'connected' ||
+                    !nextConnection.socket ||
+                    nextConnection.socket.destroyed
+                ) {
+                    continue;
+                }
+
+                try {
+                    const messageId = crypto.randomBytes(16);
+                    const sequence = nextConnection.nextSendSequence();
+
+                    const frame = encodeClientRemove(
+                        {
+                            ...client,
+                            senderServerId: manager.serverId
+                        },
+                        messageId,
+                        sequence
+                    );
+
+                    nextConnection.sendTrackedFrame(
+                        frame,
+                        messageId
+                    );
+
+                    console.log(
+                        `[IRIS] → CLIENT_REMOVE ` +
+                        `${client.serverId}:${client.clientId} ` +
+                        `via=${nextConnection.remote.serverId}`
+                    );
+                } catch (error) {
+                    console.error(
+                        '[IRIS] CLIENT_REMOVE send failed:',
+                        error.message
+                    );
+                }
+            }
+        }
 
         // Omistajapalvelin poistaa tyhjentyneen kanavan.
         for (const channelName of emptiedChannels) {

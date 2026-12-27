@@ -3,6 +3,7 @@ const trackPendingAck =
 
 const FRAME_ACTIONS = {
     0x1B: 'sync',
+    0x1C: 'route',
     0x1A: 'route',
     0x10: 'sync',
     0x17: 'sync',

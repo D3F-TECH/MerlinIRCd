@@ -2,6 +2,7 @@ const FRAME_ACTIONS = {
     [0x03]: 'introduce',
 
     [0x1B]: 'sync',
+    [0x1C]: 'route',
     [0x10]: 'sync',
     [0x17]: 'sync',
 

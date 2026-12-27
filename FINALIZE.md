@@ -1,4 +1,4 @@
-# IRIS-IRC – Final Development Roadmap
+# things to do list – Finalizing prod v1 Roadmap
 
 ### 10.4 Channel Modes 
 - 🟡 +m – Moderated channel.
