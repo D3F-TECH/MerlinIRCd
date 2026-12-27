@@ -464,14 +464,15 @@ if (
             const sequence = nextConnection.nextSendSequence();
 
             const nextFrame = encodeChannelState(
-                {
-                    channel: channelState.channel,
-                    topic: channelState.topic,
-                    state: channelState.state,
-                    ownerServerId: channelState.ownerServerId,
-                    servers: channelState.servers,
-                    members: channelState.members
-                },
+{
+    channel: channelState.channel,
+    topic: channelState.topic,
+    state: channelState.state,
+    ownerServerId: channelState.ownerServerId,
+    revision: channelState.revision,
+    servers: channelState.servers,
+    members: channelState.members
+},
                 messageId,
                 sequence
             );

@@ -15,7 +15,8 @@ const FIELDS = {
     STATE: 0x03,
     OWNER_SERVER_ID: 0x04,
     SERVER_ID: 0x05,
-    MEMBER: 0x06
+    MEMBER: 0x06,
+    REVISION: 0x07
 };
 
 const MEMBER_FIELDS = {
@@ -187,13 +188,20 @@ function encodeChannelState({
     state = STATES.ACTIVE,
     ownerServerId = null,
     servers = [],
-    members = []
+    members = [],
+    revision
 }, messageId, sequence = 0n) {
     if (!channel) {
         throw new Error(
             'IRIS CHANNEL_STATE requires channel'
         );
     }
+
+    if (!Number.isSafeInteger(revision) || revision < 0) {
+    throw new Error(
+        'IRIS CHANNEL_STATE requires a valid revision'
+    );
+}
 
     if (!Buffer.isBuffer(messageId) || messageId.length !== 16) {
         throw new TypeError(
@@ -203,18 +211,22 @@ function encodeChannelState({
 
     validateState(state);
 
-    const fields = [
-        {
-            type: FIELDS.CHANNEL,
-            value: channel
-        },
-        {
-            type: FIELDS.STATE,
-            value: typeof state === 'object' && state !== null
-                ? JSON.stringify(state)
-                : state
-        }
-    ];
+const fields = [
+    {
+        type: FIELDS.CHANNEL,
+        value: channel
+    },
+    {
+        type: FIELDS.STATE,
+        value: typeof state === 'object' && state !== null
+            ? JSON.stringify(state)
+            : state
+    },
+    {
+        type: FIELDS.REVISION,
+        value: String(revision)
+    }
+];
 
     if (topic !== null) {
         fields.push({
@@ -259,80 +271,107 @@ function encodeChannelState({
 function decodeChannelState(payload) {
     const fields = decodeFields(payload);
 
-    const channelState = {
-        channel: null,
-        topic: null,
-        state: null,
-        ownerServerId: null,
-        servers: [],
-        members: []
-    };
+const channelState = {
+    channel: null,
+    topic: null,
+    state: null,
+    ownerServerId: null,
+    revision: null,
+    servers: [],
+    members: []
+};
 
     const seen = new Set();
 
-    for (const field of fields) {
-        switch (field.type) {
-            case FIELDS.CHANNEL:
-            case FIELDS.TOPIC:
-            case FIELDS.STATE:
-            case FIELDS.OWNER_SERVER_ID: {
-                if (seen.has(field.type)) {
-                    throw new Error(
-                        `IRIS CHANNEL_STATE duplicate field: 0x${field.type.toString(16)}`
-                    );
-                }
-
-                seen.add(field.type);
-
-                const value = field.value.toString('utf8');
-
-                switch (field.type) {
-                    case FIELDS.CHANNEL:
-                        channelState.channel = value;
-                        break;
-
-                    case FIELDS.TOPIC:
-                        channelState.topic = value;
-                        break;
-
-                    case FIELDS.STATE:
-                        try {
-                            channelState.state = JSON.parse(value);
-                        } catch {
-                            channelState.state = value;
-                        }
-                        break;
-
-                    case FIELDS.OWNER_SERVER_ID:
-                        channelState.ownerServerId = value;
-                        break;
-                }
-
-                break;
+for (const field of fields) {
+    switch (field.type) {
+        case FIELDS.CHANNEL:
+        case FIELDS.TOPIC:
+        case FIELDS.STATE:
+        case FIELDS.OWNER_SERVER_ID:
+        case FIELDS.REVISION: {
+            if (seen.has(field.type)) {
+                throw new Error(
+                    `IRIS CHANNEL_STATE duplicate field: 0x${field.type.toString(16)}`
+                );
             }
 
-            case FIELDS.SERVER_ID:
-                channelState.servers.push(
-                    field.value.toString('utf8')
-                );
-                break;
+            seen.add(field.type);
 
-            case FIELDS.MEMBER:
-                channelState.members.push(
-                    decodeMember(field.value)
-                );
-                break;
+            const value = field.value.toString('utf8');
 
-            default:
-                break;
+            switch (field.type) {
+                case FIELDS.CHANNEL:
+                    channelState.channel = value;
+                    break;
+
+                case FIELDS.TOPIC:
+                    channelState.topic = value;
+                    break;
+
+                case FIELDS.STATE:
+                    try {
+                        channelState.state = JSON.parse(value);
+                    } catch {
+                        channelState.state = value;
+                    }
+                    break;
+
+                case FIELDS.OWNER_SERVER_ID:
+                    channelState.ownerServerId = value;
+                    break;
+
+                case FIELDS.REVISION: {
+                    if (!/^(0|[1-9]\d*)$/.test(value)) {
+                        throw new Error(
+                            'IRIS CHANNEL_STATE invalid revision'
+                        );
+                    }
+
+                    const revision = Number(value);
+
+                    if (!Number.isSafeInteger(revision)) {
+                        throw new Error(
+                            'IRIS CHANNEL_STATE revision exceeds safe integer range'
+                        );
+                    }
+
+                    channelState.revision = revision;
+                    break;
+                }
+            }
+
+            break;
         }
+
+        case FIELDS.SERVER_ID:
+            channelState.servers.push(
+                field.value.toString('utf8')
+            );
+            break;
+
+        case FIELDS.MEMBER:
+            channelState.members.push(
+                decodeMember(field.value)
+            );
+            break;
+
+        default:
+            break;
     }
+}
 
     if (!channelState.channel) {
         throw new Error(
             'IRIS CHANNEL_STATE missing channel'
         );
     }
+
+    if (channelState.revision === null) {
+    throw new Error(
+        'IRIS CHANNEL_STATE missing revision'
+    );
+}
 
     if (
         channelState.state === null ||
