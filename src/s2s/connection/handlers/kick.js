@@ -103,11 +103,17 @@ module.exports = function handleKick(connection, frame) {
             );
         }
 
-        if (!channel.isOperator(kicker)) {
-            throw new Error(
-                'KICK operator lacks channel operator privileges'
-            );
-        }
+// KICK-komennon alkuperäpalvelin tarkistaa operaattorioikeuden
+// ennen tapahtuman lähettämistä. Välittävät palvelimet
+// validoivat identiteetin, reitin ja kanavajäsenyyden.
+if (
+    manager.serverId === kick.kickerServerId &&
+    !channel.isOperator(kicker)
+) {
+    throw new Error(
+        'KICK operator lacks channel operator privileges'
+    );
+}
 
         if (!channel.clients.has(target)) {
             throw new Error(
@@ -215,6 +221,38 @@ module.exports = function handleKick(connection, frame) {
                     '[IRIS] KICK propagation failed:',
                     error.message
                 );
+            }
+        }
+
+                // Publish the updated authoritative channel state
+        // from the target's home server after KICK.
+        // This supersedes any CHANNEL_STATE snapshot that was
+        // sent before the target was removed.
+if (kick.targetServerId === manager.serverId) {
+    for (const nextConnection of manager.connections) {
+        if (
+            nextConnection.state !== 'connected' ||
+            !nextConnection.socket ||
+            nextConnection.socket.destroyed
+        ) {
+            continue;
+        }
+
+        try {
+            nextConnection.syncChannels();
+
+                    console.log(
+                        `[IRIS] → CHANNEL_STATE REFRESH ` +
+                        `${kick.channel} ` +
+                        `after KICK ` +
+                        `via ${nextConnection.remote?.serverId}`
+                    );
+                } catch (error) {
+                    console.error(
+                        '[IRIS] CHANNEL_STATE refresh failed:',
+                        error.message
+                    );
+                }
             }
         }
 

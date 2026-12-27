@@ -432,12 +432,19 @@ function createWorker(serverId) {
         return {
             serverId,
 
-            connectedPeers: [...manager.connections]
-                .filter(connection => {
-                    return connection.state === STATES.CONNECTED;
-                })
-                .map(connection => connection.remote?.serverId)
-                .filter(Boolean),
+connectedPeers: [...manager.connections]
+    .filter(connection => {
+        return connection.state === STATES.CONNECTED;
+    })
+    .map(connection => connection.remote?.serverId)
+    .filter(Boolean),
+
+connectionDetails: [...manager.connections].map(connection => ({
+    remote: connection.remote?.serverId || null,
+    state: connection.state,
+    destroyed: Boolean(connection.socket?.destroyed),
+    authenticated: Boolean(connection.authenticated),
+})),
 
             pendingAckCount: [...manager.connections]
                 .reduce((sum, connection) => {
@@ -922,7 +929,19 @@ async function runTest() {
         );
 
         console.log('[PASS] C local channel membership removed');
+        console.error('\n=== CONNECTION STATE AFTER KICK ===');
 
+        for (const worker of workers) {
+            const snapshot = await rpc(worker, 'snapshot');
+
+            console.error(JSON.stringify({
+                serverId: worker.server.serverId,
+                connectedPeers: snapshot.connectedPeers,
+                connections: worker.server.serverId === 'iris-02'
+                    ? 'inspect in worker'
+                    : undefined
+            }, null, 2));
+        }
         // Kaikki palvelimet säilyttävät yhteytensä.
         assert(
             afterA.connectedPeers.includes('iris-02'),

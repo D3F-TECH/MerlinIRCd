@@ -345,19 +345,23 @@ const revision =
         const channelState =
             localChannel.getState();
 
-        const operators = [
-            ...(channel.operators || [])
-        ].map(client => ({
-            clientId: client.clientId || client.id,
-            serverId: client.serverId
-        }));
+const operators = [
+    ...(channel.operators || [])
+]
+    .filter(client => client.serverId === originServerId)
+    .map(client => ({
+        clientId: client.clientId || client.id,
+        serverId: client.serverId
+    }));
 
-        const voiced = [
-            ...(channel.voiced || [])
-        ].map(client => ({
-            clientId: client.clientId || client.id,
-            serverId: client.serverId
-        }));
+const voiced = [
+    ...(channel.voiced || [])
+]
+    .filter(client => client.serverId === originServerId)
+    .map(client => ({
+        clientId: client.clientId || client.id,
+        serverId: client.serverId
+    }));
 
         for (const member of members) {
             if (!member.clientId || !member.serverId) {
