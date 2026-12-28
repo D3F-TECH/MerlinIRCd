@@ -7,7 +7,7 @@
 - [2. IRC Core & Channel System](#irc-core-channel-system)
 - [3. IRIS Protocol Foundation](#iris-protocol-foundation)
 - [4. S2S Lifecycle & Handshake](#s2s-lifecycle-handshake)
-- [5. S2S Security Hardening](#s2s-security-hardening)
+- [5. S2S Protocol Security Hardening](#s2s-protocol-security-hardening)
 - [6. Network State & Server Topology](#network-state-server-topology)
 - [7. Client Propagation](#client-propagation)
 - [8. Message Routing](#message-routing)
@@ -28,12 +28,24 @@
   - [11.1. ACK & Message Delivery](#ack-message-delivery)
   - [11.2. Message Deduplication & Replay Protection](#message-deduplication-replay-protection)
   - [11.3. Connection Failure & Recovery](#connection-failure-recovery)
-  - [11.4. Protocol & Frame Validation](#protocol-frame-validation)
-  - [11.5. Connection Failure & Recovery](#connection-failure-recovery-1)
-  - [11.6. Sequence Recovery](#sequence-recovery)
-- [12. Authentication & Authorization 🟡](#authentication-authorization)
+  - [11.4. Sequence Recovery](#sequence-recovery)
+  - [11.5. Network State Recovery & Consistency](#network-state-recovery-consistency)
+- [12. Authentication & Authorization](#authentication-authorization)
   - [12.1. S2S Security](#s2s-security)
-  - [12.2. IRC Client Authentication 🔴](#irc-client-authentication)
+    - [12.1.1. Server Identity & Authentication](#server-identity-authentication)
+    - [12.1.2. Connection Establishment & Management](#connection-establishment-management)
+    - [12.1.3. Server Introduction & Event Propagation](#server-introduction-event-propagation)
+    - [12.1.4. Centralized Authorization & Access Control](#centralized-authorization-access-control)
+    - [12.1.5. Authorization Coverage & Security Testing](#authorization-coverage-security-testing)
+    - [12.1.6. Dynamic Trust Revocation & Active Connection Enforcement](#dynamic-trust-revocation-active-connection-enforcement)
+  - [12.2. IRC Client Authentication](#irc-client-authentication)
+  - [12.3. IRC Operator Authentication (OPER)](#irc-operator-authentication-oper)
+  - [12.4. User & Channel Authorization](#user-channel-authorization)
+- [13. Connection Security](#connection-security)
+  - [13.1. TLS](#tls)
+  - [13.2. Certificate Management](#certificate-management)
+  - [13.3. Credential & Key Management](#credential-key-management)
+  - [13.4. Connection Protection & Logging](#connection-protection-logging)
 
 <!-- TOC END -->
 ## 1. IRC Server Foundation
@@ -101,26 +113,35 @@ Rakennettiin S2S-yhteyksien elinkaari ja palvelinten välinen kättely.
 
 **Tulos:** IRIS-palvelimet pystyivät muodostamaan ja ylläpitämään hallittuja S2S-yhteyksiä.
 
-## 5. S2S Security Hardening
+## 5. S2S Protocol Security Hardening
 
-Tässä tehtiin se iso security/hardening-vaihe .
+Protokollan tekninen suojaus, validointi ja virheellisten
+tai luvattomien viestien torjunta.
 
 **Toteutettu:**
 - Authentication validation
 - Credential / identity binding
 - Constant-time token comparison
-- Frame validation
-- Incoming / outgoing validation
-- State validation
+- Frame structure and length validation
+- Incoming / outgoing frame validation
+- Message type and payload validation
+- Protocol state validation
+- State transition enforcement
 - Sequence protection
 - ACK validation
-- Deduplication
-- Connection cleanup
+- Message ID validation
+- Message deduplication
+- Invalid message rejection
+- Unexpected message rejection
+- Connection cleanup after protocol violations
 - Invalid protocol state handling
 
-**Tulos:** S2S-kerrokselle rakennettiin turvallinen ja
-tilakoneeseen perustuva perusta ennen varsinaisen
-verkko- ja viestireitityksen rakentamista.
+**Tulos:**
+S2S-protokollalle rakennettiin turvallinen ja
+tilakoneeseen perustuva tekninen perusta. Protokolla
+validoi viestien rakenteen, sisällön ja käsittelytilan
+sekä torjuu virheelliset ja odottamattomat viestit
+ennen niiden etenemistä järjestelmän muihin osiin.
 
 ## 6. Network State & Server Topology
 
@@ -440,10 +461,16 @@ IRIS pystyy välittämään kanavaliikennettä palvelinten välillä ja käyttä
 - KICK-ilmoituksen välitys kohdepalvelimen paikalliselle käyttäjälle.
 -  Duplikaattien jäsenyysmuutosten esto.
 
+**Tulos:**
+- KICK välittyy kolmen palvelimen verkossa A → B → C.
+- Kohdekäyttäjä poistetaan kaikkien palvelinten kanavatilasta.
+- KICK-ilmoitus toimitetaan kohdepalvelimen paikalliselle käyttäjälle.
+- Kaikki S2S-yhteydet säilyvät aktiivisina.
+- Päällekkäisiä jäsenyyden poistotapahtumia ei synny.
+
 ## 11. S2S Reliability
 
 S2S Reliability tarkoittaa sitä, miten IRIS-palvelinten välinen verkkoyhteys ja viestinvälitys toimivat virhe-, katkos- ja palautumistilanteissa.
-Keskeinen tavoite on varmistaa, että S2S-yhteydet, viestiliikenne ja palvelinten välinen reititys toimivat luotettavasti myös poikkeustilanteissa.
 
 ### 11.1. ACK & Message Delivery
 
@@ -496,56 +523,34 @@ Reconnect-tilanteiden ja replay-suojauksen validointi.
 -  KICK-ilmoitus toimitetaan kohdekäyttäjälle.
 - Kaikki S2S-yhteydet säilyvät aktiivisina.
 - KICK ei aiheuta päällekkäisiä jäsenyyden poistotapahtumia.
-
-### 11.4. Protocol & Frame Validation
-
-**Toteutettu:**
-- Odottamattomat viestit eri yhteystiloissa.
-- Kaikkien S2S-pakettien alkuperän validointi. 
-- ID-törmäysten käsittely ja validointi
-
-**Tulos:**
--
-
-### 11.5. Connection Failure & Recovery
-
-**Toteutettu:**
 - Vanhentuneiden reittitietojen poistaminen
 - Samanaikaisten S2S-yhteyskatkojen käsittely
 
 **Tulos:**
--
+- S2S-yhteyden palautuminen ja kanavatilan uudelleensynkronointi
+  on testattu kolmen palvelimen TCP-verkossa.
+- KICK-toiminnon oikea välittyminen ja jäsenyyksien yhdenmukaisuus
+  on todennettu.
 
-### 11.6. Sequence Recovery
+### 11.4. Sequence Recovery
 - Virheellisten ja vanhentuneiden sequence number -arvojen käsittely.
 - Odottamattomien sekvenssien käsittely.
 
+### 11.5. Network State Recovery & Consistency
+Verkkotopologian, reittitietojen ja synkronoidun tilan palautuminen
 
-## 12. Authentication & Authorization 🟡
+## 12. Authentication & Authorization
+
+Kuka saa liittyä ja mitä saa tehdä
 
 ### 12.1. S2S Security
+
 Kestääkö IRIS myös oikean hajautetun IRC-verkon häiriöitä ja hyökkäystilanteita
 
-Toteutettu:
--  Keskitetty palvelinoikeuksien tarkistus.
--  introduce-operaatioiden valtuutus.
--  route-operaatioiden valtuutus.
--  sync-operaatioiden valtuutus.
--  Kokonaisvaltainen S2S frame-type authorization -kattavuus on nyt todennettu
--  Luvattomien palvelinoperaatioiden hylkääminen.
+#### 12.1.1. Server Identity & Authentication
 
-Tulos:
-- IRIS-IRC:n S2S-palvelinoikeuksien keskitetty valtuutus on toteutettu.
-- introduce-, route- ja sync-operaatiot tarkistetaan palvelimen luottamustietojen ja paikallisten verkkopolitiikkojen perusteella.
-- Luvattomat operaatiot hylätään.
-- aktiivisen palvelinluottamuksen peruutus ja yhteyden purkaminen on testattu.
-
-Tämä ei vielä yksin osoita koko hajautetun IRC-verkon kestävyyttä kaikkia verkkohäiriöitä ja hyökkäystilanteita vastaan; siihen tarvitaan myös erillinen integraatio- ja häiriönsietotestaus.
-
-### 12.2. IRC Client Authentication 🔴
-
-Toteutettu
-1. Palvelinten tunnistaminen ja autentikointi
+**Toteutettu:**
+- Palvelinten tunnistaminen ja autentikointi
 - Palvelinten HELLO-tunnistus
 - AUTH-autentikointi
 - Molemminpuolinen palvelinautentikointi
@@ -555,7 +560,11 @@ Toteutettu
 -  Palvelimen CONNECT-oikeuden tarkistus
 - Palvelinidentiteetin validointi (serverId ja serverName)
 
-2. Yhteyden muodostaminen ja hallinta
+#### 12.1.2. Admission & Trust Validation
+
+Millä edellytyksillä palvelin hyväksytään verkkoon, eikä itse yhteyden teknistä elinkaarta.
+
+**Toteutettu:**
 - SERVER-tietojen välitys
 - READY-vaiheen valtuutustarkistus
 - CONNECTED-tilaan siirtyminen
@@ -563,13 +572,17 @@ Toteutettu
 -  PING/PONG-heartbeat
 -  Kahden palvelimen välinen S2S-yhteys
 
-3. Tapahtumien välitys
+#### 12.1.3. Server Introduction Authorization
+
+**Toteutettu:**
 - JOIN-tapahtumien välitys
 - IRC-viestien välitys
 -  Palvelinten esittely ja edelleen välitys
 -  Introduce-oikeuden tarkistus palvelimen esittelyssä
 
-4. Valtuutus ja tietoturva
+#### 12.1.4. Centralized Authorization & Access Control
+
+**Toteutettu:**
 - Sisään tulevan liikenteen keskitetty valtuutus (authorizeAction)
 - Lähtevän liikenteen valtuutus (authorizeOutbound)
 - Lähtevän liikenteen introduce-, route- ja sync-policy-tarkistukset
@@ -579,7 +592,9 @@ Toteutettu
 - Lähtevän ROUTE- ja SYNC-liikenteen valtuutustarkistukset
 -  Kielletyn liikenteen estäminen ennen lähetystä tai käsittelyä
 
-5. Valtuutuksen kattavuus ja testaus
+#### 12.1.5. Authorization Coverage & Security Testing
+
+**Toteutettu:**
 -  Route- ja sync-valtuutuksen peruslogiikan testaus
 - Kaikkien kahdeksan ROUTE-kehystyypin sisään tulevan valtuutuksen testaus
 -  Molempien SYNC-kehystyyppien sisään tulevan valtuutuksen testaus
@@ -592,9 +607,47 @@ Toteutettu
 -  Aktiivisen S2S-yhteyden socketin sulkemisen toiminnan testaus
 -  Lopullinen S2S-valtuutuksen integraatiotesti: 47/47 hyväksytty
 
-6. Aktiivisen yhteyden oikeuksien peruuttaminen
+#### 12.1.6. Dynamic Trust Revocation & Active Connection Enforcement
+
+**Toteutettu:**
 -  TrustRegistry-luottamuksen peruuttamisen kytkeminen aktiivisten yhteyksien sulkemiseen tuotantotason toiminnassa
 - Managerin kautta tehtävän luottamuksen peruuttamisen testaaminen oikealla aktiivisella S2S-yhteydellä
 - Route-oikeuden poistamisen vaikutuksen testaaminen aktiivisessa yhteydessä
 - Sync-oikeuden poistamisen vaikutuksen testaaminen aktiivisessa yhteydessä
 - Oikeuksien poistamisen vaikutuksen varmistaminen kaikissa reititys- ja synkronointitoiminnoissa
+
+### 12.2. IRC Client Authentication
+
+**Toteutettu:**
+-  Käyttäjätilien hallinta.
+  - AccountStore toteutettu.
+  - Ylläpitäjän luoma käyttäjätili testattu onnistuneesti.
+-  Salasanojen turvallinen tallennus.
+  - Argon2id-tiivistys toteutettu.
+  - Salasanojen validointi ja tallennuksen käyttöoikeudet huomioitu.
+- Tunnistautumistilan hallinta.
+  - UNAUTHENTICATED, AUTHENTICATING, AUTHENTICATED ja GUEST toteutettu.
+- Virheellisten tunnistetietojen hylkääminen.
+  - AuthService-testit kattavat virheelliset tunnistetiedot ja yleisen virheilmoituksen.
+
+### 12.3. IRC Operator Authentication (OPER)
+-
+
+### 12.4. User & Channel Authorization
+
+**Toteutettu:**
+- IRC operator -oikeuksien tarkistus.
+- Channel operator -oikeuksien tarkistus.
+- Voice-oikeuksien tarkistus.
+- TOPIC-muutosten käyttöoikeudet.
+
+---
+
+## 13. Connection Security
+
+Tavoitteena on suojata IRIS-palvelinten ja IRC-clientien väliset yhteydet tiedonsiirron, tunnistetietojen ja yhteyksien elinkaaren aikana.
+
+### 13.1. TLS
+### 13.2. Certificate Management
+### 13.3. Credential & Key Management
+### 13.4. Connection Protection & Logging
