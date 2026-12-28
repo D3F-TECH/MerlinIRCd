@@ -19,49 +19,40 @@
 
 ---
 
-## 2. S2S Reliability 🟡
-
-S2S Reliability varmistaa palvelinten välisen viestinvälityksen luotettavuuden normaali- ja virhetilanteissa.
-
-### 11.1 ACK & Message Delivery
-
-- 🟡 ACK-, deduplikointi- ja retry-mekanismien yhteistoiminta.
-Mekanismit toteutettu. Hallittu ACK-katoaminen, uudelleenlähetys, deduplikointi ja vastaanottajan kertaluonteinen käsittely on vielä osoitettava TCP-integraatiotestillä.
+## S2S Reliability 
 
 ### 11.2 Message Deduplication & Replay Protection
-
-- 🟢 MessageId-pohjainen duplikaattien tunnistus on toteutettu.
-- 🟡 Deduplikoinnin toiminta reconnect-tilanteissa.
-- 🟡 Viestitunnistehistorian rajauksen ja elinkaaren validointi.
-- 🟡 Replay-hyökkäysten eston kattava todentaminen.
-- 🟡 Saman viestin uudelleenlähetyksen ja uuden viestin erottaminen.
+-  Deduplikoinnin toiminta reconnect-tilanteissa.
+- Replay-hyökkäysten eston kattava todentaminen.
 
 ### 11.3 Sequence Recovery
 
-- 🟡 Virheellisten ja vanhentuneiden sequence number -arvojen käsittely.
-- 🟡 Sequence-numeroiden jatkuvuus reconnect-tilanteissa.
-- 🟡 Puuttuvien sekvenssien tunnistaminen.
-- 🟡 Odottamattomien sekvenssien käsittely.
-- 🟡 Sequence recovery -integraatiotestaus.
+-  Sequence-numeroiden jatkuvuus reconnect-tilanteissa.
+- Puuttuvien sekvenssien tunnistaminen.
+-  Sequence recovery -integraatiotestaus.
 
 ### 11.4 Connection Failure & Recovery
 
-- 🟡 Viestin lähetyksen aikainen yhteyskatko.
-- 🟡 Vanhentuneiden reittitietojen poistaminen.
-- 🟡 Samanaikaisten S2S-yhteyskatkojen käsittely.
-- 🟡 Osittaisten verkkokatkojen jälkeinen palautuminen.
-- 🟡 Netsplit-tilanteiden hallinta.
-- 🟡 Ristiriitaisen verkkotilan tunnistaminen ja ratkaiseminen.
-- 🟡 Viestien silmukkareitityksen eston kattava validointi.
+- Viestin lähetyksen aikainen yhteyskatko.
+sendTrackedFrame, ACK-timeout ja yhteyden sulkeminen on toteutettu. Erillinen testi, jossa yhteys katkeaa juuri lähetyksen aikana, puuttuu näytöstä.
+- Osittaisten verkkokatkojen jälkeinen palautuminen	.
+Palvelimen uudelleenkäynnistys, autentikointi, uudelleenyhdistäminen ja CHANNEL_STATE-synkronointi on testattu. Kaikkia osittaisen verkkokatkon tilanteita ei ole osoitettu.
+- Netsplit-tilanteiden hallinta.
+Offline-tilan tunnistus ja yhteyksien siivous on olemassa. Varsinaisen netsplitin aikaisen verkon tilan erottelu ja yhdistäminen vaatii lisänäyttöä.
+- Ristiriitaisen verkkotilan tunnistaminen ja ratkaiseminen.
+Origin-kohtaiset revisionumerot, vanhentuneiden päivitysten hylkäys, tilan snapshot ja rollback on toteutettu. Palautuksessa havaittiin revisionumero-ongelma.
+- Viestien silmukkareitityksen eston kattava validointi	.
+	Reititys ja alkuperän säilyttäminen on toteutettu, mutta kattava silmukkareitityksen integraatiotesti ei ole tiedossa.
 
 ### 11.5 Protocol & Frame Validation
 
-- 🟡 Virheellisten ja puutteellisten kehysten käsittely.
-- 🟡 Odottamattomien viestien käsittely eri yhteystiloissa.
-- 🟡 Pakettien kokorajojen valvonta.
-- 🟡 Kaikkien S2S-pakettien alkuperän validointi.
-- 🟡 Kaikkien frame-tyyppien syötevalidoinnin kattavuus.
-- 🟡 ID-törmäysten käsittely ja validointi.
+- Virheellisten ja puutteellisten kehysten käsittely	
+	Parseri käsittelee keskeneräiset kehykset ja hylkää virheelliset sekä liian suuret syötteet. Kattava virhetilanteiden testinäyttö puuttuu.
+- Odottamattomat viestit eri yhteystiloissa	
+	1 MiB parseriraja ja 64 KiB lukupala toteutettu. Rajatapausten erillinen testikattavuus pitää vielä varmistaa.
+- Kaikkien S2S-pakettien alkuperän validointi	
+	Outbound-validointi ja yleinen incoming-validointi toteutettu. Jokaisen frame-tyypin payload-/TLV-validoinnin kattavuudesta ei vielä ole näyttöä.
+- ID-törmäysten käsittely ja validointi	
 
 ---
 

@@ -18,14 +18,22 @@
   - [9.4. MESSAGE ROUTING](#message-routing-1)
 - [10. Channel State Sync 🟡](#channel-state-sync)
   - [10.1. CHANNEL STATE](#channel-state)
-  - [10.2. CHANNEL MEMBERSHIP](#channel-membership)
+  - [10.2. CHANNEL MEMBERSHIP 🟡](#channel-membership)
   - [10.3. CHANNEL LIFECYCLE](#channel-lifecycle)
-  - [10.4. CHANNEL MODES](#channel-modes)
+  - [10.4. CHANNEL MODES 🟡](#channel-modes)
   - [10.5. CHANNEL TOPIC](#channel-topic)
   - [10.6. CHANNEL ROUTING STATE](#channel-routing-state)
+  - [10.7. CHANNEL MEMBERSHIP – KICK](#channel-membership-kick)
 - [11. S2S Reliability](#s2s-reliability)
-- [12. Authentication & Authorization](#authentication-authorization)
+  - [11.1. ACK & Message Delivery](#ack-message-delivery)
+  - [11.2. Message Deduplication & Replay Protection](#message-deduplication-replay-protection)
+  - [11.3. Connection Failure & Recovery](#connection-failure-recovery)
+  - [11.4. Protocol & Frame Validation](#protocol-frame-validation)
+  - [11.5. Connection Failure & Recovery](#connection-failure-recovery-1)
+  - [11.6. Sequence Recovery](#sequence-recovery)
+- [12. Authentication & Authorization 🟡](#authentication-authorization)
   - [12.1. S2S Security](#s2s-security)
+  - [12.2. IRC Client Authentication 🔴](#irc-client-authentication)
 
 <!-- TOC END -->
 ## 1. IRC Server Foundation
@@ -398,7 +406,7 @@ Tulos:
 - Topic-muutokset päivittyvät vastaanottaville palvelimille ja näkyvät paikallisille käyttäjille.
 - Topicin asettaminen, oikeuksien tarkistus, muuttaminen ja poistaminen on toteutettu.
 
-### 10.6. CHANNEL ROUTING STATE 
+### 10.6. CHANNEL ROUTING STATE
 
 Channel Routing State tarkoittaa tietoa siitä, millä palvelimilla kanava ja sen jäsenet sijaitsevat. Tätä tietoa käytetään kanavaliikenteen reitittämiseen oikeille palvelimille.
 
@@ -422,7 +430,7 @@ Channel Routing State tarkoittaa tietoa siitä, millä palvelimilla kanava ja se
 **Tulos:**
 IRIS pystyy välittämään kanavaliikennettä palvelinten välillä ja käyttämään etäjäsenyyksiä sekä kanavatietoja reitityksen perustana. Myös yhteyskatkoista ja reconnect-tilanteista palautuminen on testattu.
 
-### 10.7 CHANNEL MEMBERSHIP – KICK 
+### 10.7. CHANNEL MEMBERSHIP – KICK
 
 - KICK-komennon S2S-välitys.
 - Remote-clientin poistaminen kaikkien palvelimien verkkokanavatilasta.
@@ -435,51 +443,87 @@ IRIS pystyy välittämään kanavaliikennettä palvelinten välillä ja käyttä
 ## 11. S2S Reliability
 
 S2S Reliability tarkoittaa sitä, miten IRIS-palvelinten välinen verkkoyhteys ja viestinvälitys toimivat virhe-, katkos- ja palautumistilanteissa.
-
 Keskeinen tavoite on varmistaa, että S2S-yhteydet, viestiliikenne ja palvelinten välinen reititys toimivat luotettavasti myös poikkeustilanteissa.
 
-Toteutettu:
-- Message validation
-- Frame validation
-- Message deduplication
-- ACK käsittely
-- Connection state validation
-- Connection cleanup
-- Sequence number handling (perustoiminta)
+### 11.1. ACK & Message Delivery
 
-Tulos:
-- IRISin S2S-yhteyksien ja viestinvälityksen virhetilanteiden hallinta varmistetaan järjestelmällisesti.
-- Yhteyskatkot eivät saa jättää verkkoon virheellisiä tai vanhentuneita reititystietoja.
-- Palvelinten välisten yhteyksien tulee palautua hallitusti katkosten jälkeen.
-- Netsplit- ja osittaisten yhteyskatkojen käsittely varmistetaan usean palvelimen testeillä.
+Viestin toimitus, ACK-kuittaus, retry ja toimituksen onnistumisen valvonta.
 
-### 11.1 ACK & Message Delivery
-
+**Toteutettu:**
 - ACK-kehysten lähetys ja vastaanotto.
 - ACK-timeout ja yhteyden sulkeminen.
 - ACK-timeoutin kolmen prosessin TCP-integraatiotesti.
 - ACK-viestien automaattinen uudelleenlähetys.
 - Viestien toimitustakuun kattava validointi.
 - ACK-, deduplikointi- ja retry-mekanismien yhteistoiminta.
+- ACK-katoaminen ja uudelleenlähetys testattu TCP-integraatiossa.
+- Vastaanottajan deduplikointi ja viestin käsittely testattu.
+- ACK-timeout ja yhteyden sulkeminen testattu.
+- Maksimimäärän retry-yritysten jälkeinen yhteyden palautuminen testattu.
+- Message ID:n sisältöristiriita tunnistetaan ja yhteys suljetaan.
 
-### 11.2 Connection Failure & Recovery
+**Tulos:**
+ACK-toimitusmekanismi, automaattinen uudelleenlähetys, deduplikointi, viestien kertaluonteinen käsittely, virhetilanteiden tunnistus ja yhteyden palautuminen on todennettu kolmen erillisen IRIS-prosessin TCP-integraatiotestillä.
 
-- 🟢 Reconnect ja yhteyden palautuminen.
-- 🟢 CHANNEL_STATE recovery kolmella palvelimella.
-- 🟢 NetworkState reconnect-korjaukset.
-- 🟢 Server propagation -testit.
-- 🟢 Aktiivisten yhteyksien käyttäminen reitityksessä
-- 🟢 KICK-komennon kolmen palvelimen TCP-integraatiotesti
-- 🟢 KICK välittyy palvelimelta A palvelimen B kautta palvelimelle C
-- 🟢 Poistettu käyttäjä poistuu kaikkien palvelinten kanavatilasta
-- 🟢 Kohdepalvelimen paikallinen kanavajäsenyys poistetaan.
-- 🟢 KICK-ilmoitus toimitetaan kohdekäyttäjälle.
-- 🟢 Kaikki S2S-yhteydet säilyvät aktiivisina.
-- 🟢 KICK ei aiheuta päällekkäisiä jäsenyyden poistotapahtumia.
+### 11.2. Message Deduplication & Replay Protection
+
+ Message ID, duplikaattien tunnistus, kertaluonteinen käsittely, sisältöristiriidat ja replay-suojaus
+
+**Toteutettu:**
+- MessageId-pohjainen duplikaattien tunnistus.
+- Saman viestin uudelleenlähetyksen ja uuden viestin erottaminen.
+- Vastaanottajan kertaluonteinen viestinkäsittely.
+- Duplikaatin uudelleenkuittaus ilman viestin uudelleenkäsittelyä.
+- Message ID:n sisältöjäljen validointi.
+- Saman Message ID:n uudelleenkäyttö eri sisällöllä johtaa yhteyden sulkemiseen.
+- Viestitunnistehistorian kokoraja ja elinkaaren hallinta.
+
+**Tulos:**
+Perusdeduplikointi, viestin kertaluonteinen käsittely ja sisältöristiriitojen tunnistus on todennettu.
+Reconnect-tilanteiden ja replay-suojauksen validointi.
+
+### 11.3. Connection Failure & Recovery
+
+- Reconnect ja yhteyden palautuminen.
+-  CHANNEL_STATE recovery kolmella palvelimella.
+-  NetworkState reconnect-korjaukset.
+-  Server propagation -testit.
+-  Aktiivisten yhteyksien käyttäminen reitityksessä
+-  KICK-komennon kolmen palvelimen TCP-integraatiotesti
+-  KICK välittyy palvelimelta A palvelimen B kautta palvelimelle C
+-  Poistettu käyttäjä poistuu kaikkien palvelinten kanavatilasta
+-  Kohdepalvelimen paikallinen kanavajäsenyys poistetaan.
+-  KICK-ilmoitus toimitetaan kohdekäyttäjälle.
+- Kaikki S2S-yhteydet säilyvät aktiivisina.
+- KICK ei aiheuta päällekkäisiä jäsenyyden poistotapahtumia.
+
+### 11.4. Protocol & Frame Validation
+
+**Toteutettu:**
+- Odottamattomat viestit eri yhteystiloissa.
+- Kaikkien S2S-pakettien alkuperän validointi. 
+- ID-törmäysten käsittely ja validointi
+
+**Tulos:**
+-
+
+### 11.5. Connection Failure & Recovery
+
+**Toteutettu:**
+- Vanhentuneiden reittitietojen poistaminen
+- Samanaikaisten S2S-yhteyskatkojen käsittely
+
+**Tulos:**
+-
+
+### 11.6. Sequence Recovery
+- Virheellisten ja vanhentuneiden sequence number -arvojen käsittely.
+- Odottamattomien sekvenssien käsittely.
+
 
 ## 12. Authentication & Authorization 🟡
 
-### 12.1 S2S Security 
+### 12.1. S2S Security
 Kestääkö IRIS myös oikean hajautetun IRC-verkon häiriöitä ja hyökkäystilanteita
 
 Toteutettu:
@@ -498,7 +542,7 @@ Tulos:
 
 Tämä ei vielä yksin osoita koko hajautetun IRC-verkon kestävyyttä kaikkia verkkohäiriöitä ja hyökkäystilanteita vastaan; siihen tarvitaan myös erillinen integraatio- ja häiriönsietotestaus.
 
-### 12.2 IRC Client Authentication 🔴
+### 12.2. IRC Client Authentication 🔴
 
 Toteutettu
 1. Palvelinten tunnistaminen ja autentikointi

@@ -153,7 +153,7 @@ function updateReadme() {
 
     fs.writeFileSync(README, updated.trimEnd() + '\n', 'utf8');
 
-    console.log('✓ README.md päivitetty!');
+    console.log('✓ PROJECT.md päivitetty!');
     console.log(`✓ ${headings.length} otsikkoa numeroitu.`);
     console.log('✓ Sisällysluettelo generoitu.');
 }
