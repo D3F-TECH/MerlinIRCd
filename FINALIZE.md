@@ -25,12 +25,8 @@ S2S Reliability varmistaa palvelinten välisen viestinvälityksen luotettavuuden
 
 ### 11.1 ACK & Message Delivery
 
-- 🟢 ACK-kehysten lähetys ja vastaanotto.
-- 🟢 ACK-timeout ja yhteyden sulkeminen.
-- 🟢 ACK-timeoutin kolmen prosessin TCP-integraatiotesti.
-- 🟡 ACK-viestien automaattinen uudelleenlähetys.
-- 🟡 Viestien toimitustakuun kattava validointi.
 - 🟡 ACK-, deduplikointi- ja retry-mekanismien yhteistoiminta.
+Mekanismit toteutettu. Hallittu ACK-katoaminen, uudelleenlähetys, deduplikointi ja vastaanottajan kertaluonteinen käsittely on vielä osoitettava TCP-integraatiotestillä.
 
 ### 11.2 Message Deduplication & Replay Protection
 
@@ -50,11 +46,6 @@ S2S Reliability varmistaa palvelinten välisen viestinvälityksen luotettavuuden
 
 ### 11.4 Connection Failure & Recovery
 
-- 🟢 Reconnect ja yhteyden palautuminen.
-- 🟢 CHANNEL_STATE recovery kolmella palvelimella.
-- 🟢 NetworkState reconnect-korjaukset.
-- 🟢 Server propagation -testit.
-- 🟢 Aktiivisten yhteyksien käyttäminen reitityksessä.
 - 🟡 Viestin lähetyksen aikainen yhteyskatko.
 - 🟡 Vanhentuneiden reittitietojen poistaminen.
 - 🟡 Samanaikaisten S2S-yhteyskatkojen käsittely.
@@ -62,13 +53,6 @@ S2S Reliability varmistaa palvelinten välisen viestinvälityksen luotettavuuden
 - 🟡 Netsplit-tilanteiden hallinta.
 - 🟡 Ristiriitaisen verkkotilan tunnistaminen ja ratkaiseminen.
 - 🟡 Viestien silmukkareitityksen eston kattava validointi.
-- 🟢 KICK-komennon kolmen palvelimen TCP-integraatiotesti.
-- 🟢 KICK välittyy palvelimelta A palvelimen B kautta palvelimelle C.
-- 🟢 Poistettu käyttäjä poistuu kaikkien palvelinten kanavatilasta.
-- 🟢 Kohdepalvelimen paikallinen kanavajäsenyys poistetaan.
-- 🟢 KICK-ilmoitus toimitetaan kohdekäyttäjälle.
-- 🟢 Kaikki S2S-yhteydet säilyvät aktiivisina.
-- 🟢 KICK ei aiheuta päällekkäisiä jäsenyyden poistotapahtumia.
 
 ### 11.5 Protocol & Frame Validation
 

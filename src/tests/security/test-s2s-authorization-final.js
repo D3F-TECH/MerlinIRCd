@@ -104,12 +104,16 @@ function createSocket() {
     };
 }
 
-function createFrame(type, sequence = 1n) {
+function createFrame(
+    type,
+    sequence = 1n,
+    messageId = crypto.randomBytes(16)
+) {
     return encodeFrame({
         type,
         flags: 0,
         payload: Buffer.alloc(0),
-        messageId: crypto.randomBytes(16),
+        messageId,
         sequence
     });
 }
@@ -160,7 +164,11 @@ function createConnection(
 
 function sendFrame(connection, type) {
     const messageId = crypto.randomBytes(16);
-    const frame = createFrame(type);
+    const frame = createFrame(
+        type,
+        1n,
+        messageId
+    );
 
     return connection.sendTrackedFrame(
         frame,
@@ -446,7 +454,11 @@ console.log('\n=== ACK CLEANUP ===');
 
     check('Failed outbound send removes pending ACK', () => {
         const messageId = crypto.randomBytes(16);
-        const frame = createFrame(TYPES.MESSAGE);
+        const frame = createFrame(
+            TYPES.MESSAGE,
+            1n,
+            messageId
+        );
 
         const result = connection.sendTrackedFrame(
             frame,

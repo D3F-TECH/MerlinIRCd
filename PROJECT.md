@@ -442,7 +442,7 @@ Toteutettu:
 - Message validation
 - Frame validation
 - Message deduplication
-- ACK handling
+- ACK käsittely
 - Connection state validation
 - Connection cleanup
 - Sequence number handling (perustoiminta)
@@ -452,6 +452,30 @@ Tulos:
 - Yhteyskatkot eivät saa jättää verkkoon virheellisiä tai vanhentuneita reititystietoja.
 - Palvelinten välisten yhteyksien tulee palautua hallitusti katkosten jälkeen.
 - Netsplit- ja osittaisten yhteyskatkojen käsittely varmistetaan usean palvelimen testeillä.
+
+### 11.1 ACK & Message Delivery
+
+- ACK-kehysten lähetys ja vastaanotto.
+- ACK-timeout ja yhteyden sulkeminen.
+- ACK-timeoutin kolmen prosessin TCP-integraatiotesti.
+- ACK-viestien automaattinen uudelleenlähetys.
+- Viestien toimitustakuun kattava validointi.
+- ACK-, deduplikointi- ja retry-mekanismien yhteistoiminta.
+
+### 11.2 Connection Failure & Recovery
+
+- 🟢 Reconnect ja yhteyden palautuminen.
+- 🟢 CHANNEL_STATE recovery kolmella palvelimella.
+- 🟢 NetworkState reconnect-korjaukset.
+- 🟢 Server propagation -testit.
+- 🟢 Aktiivisten yhteyksien käyttäminen reitityksessä
+- 🟢 KICK-komennon kolmen palvelimen TCP-integraatiotesti
+- 🟢 KICK välittyy palvelimelta A palvelimen B kautta palvelimelle C
+- 🟢 Poistettu käyttäjä poistuu kaikkien palvelinten kanavatilasta
+- 🟢 Kohdepalvelimen paikallinen kanavajäsenyys poistetaan.
+- 🟢 KICK-ilmoitus toimitetaan kohdekäyttäjälle.
+- 🟢 Kaikki S2S-yhteydet säilyvät aktiivisina.
+- 🟢 KICK ei aiheuta päällekkäisiä jäsenyyden poistotapahtumia.
 
 ## 12. Authentication & Authorization 🟡
 

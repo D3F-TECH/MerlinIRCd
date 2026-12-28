@@ -1,3 +1,5 @@
+'use strict';
+
 const {
     decodeHeader,
     HEADER_SIZE
@@ -7,6 +9,7 @@ const trackPendingAck = (
     connection,
     messageId,
     frame,
+    
     action = null
 ) => {
     if (
@@ -52,24 +55,32 @@ const trackPendingAck = (
 
     const header = decodeHeader(frame);
 
-    const payload = Buffer.from(
-        frame.subarray(
-            HEADER_SIZE,
-            HEADER_SIZE + header.payloadLength
-        )
-    );
+    const expectedLength =
+        HEADER_SIZE + header.payloadLength;
+
+    if (
+        frame.length !== expectedLength ||
+        !header.messageId.equals(messageId)
+    ) {
+        throw new Error(
+            'IRIS pending ACK frame metadata mismatch'
+        );
+    }
 
     const now = Date.now();
 
     connection.pendingAcks.set(id, {
+        sequence: header.sequence,
+        messageId: Buffer.from(messageId),
         createdAt: now,
         lastSentAt: now,
         attempts: 1,
         type: header.type,
-        sequence: header.sequence,
         version: header.version,
         flags: header.flags,
-        payload,
+        payload: Buffer.from(
+            frame.subarray(HEADER_SIZE, expectedLength)
+        ),
         action
     });
 

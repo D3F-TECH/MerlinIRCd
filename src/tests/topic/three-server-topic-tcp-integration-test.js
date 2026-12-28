@@ -232,23 +232,37 @@ async function runWorker() {
         const socket = connection.socket;
         const originalSocketDestroy = socket.destroy.bind(socket);
 
+        connection.dropNextAckResponses = 0;
+connection.droppedAckCount = 0;
         connection.dropAckResponses = false;
 
         const originalSendAck =
             connection.sendAck.bind(connection);
 
-        connection.sendAck = acknowledgedMessageId => {
-            if (connection.dropAckResponses) {
-                console.log(
-                    `[TEST] Dropping ACK from ${serverId} to ` +
-                    `${connection.remote?.serverId}`
-                );
+connection.sendAck = acknowledgedMessageId => {
+    if (connection.dropNextAckResponses > 0) {
+        connection.dropNextAckResponses--;
+        connection.droppedAckCount++;
 
-                return false;
-            }
+        console.log(
+            `[TEST] Dropping one ACK from ${serverId} to ` +
+            `${connection.remote?.serverId}`
+        );
 
-            return originalSendAck(acknowledgedMessageId);
-        };
+        return false;
+    }
+
+    if (connection.dropAckResponses) {
+        console.log(
+            `[TEST] Dropping ACK from ${serverId} to ` +
+            `${connection.remote?.serverId}`
+        );
+
+        return false;
+    }
+
+    return originalSendAck(acknowledgedMessageId);
+};
 
         socket.destroy = function (...args) {
             console.error(
@@ -387,7 +401,7 @@ async function runWorker() {
         }
     }
 
-function sendChannelState() {
+function sendChannelState(targetServerId = null) {
     // Lähettävä palvelin julkaisee vain oman jäsenyytensä.
     networkManager.addClientToChannel(
         CHANNEL_NAME,
@@ -408,7 +422,16 @@ function sendChannelState() {
             serverId
         );
 
+    const sentMessageIds = [];
+
     for (const connection of manager.connections) {
+        if (
+            targetServerId &&
+            connection.remote.serverId !== targetServerId
+        ) {
+            continue;
+        }
+
         if (
             connection.state !== STATES.CONNECTED ||
             connection.socket.destroyed
@@ -436,8 +459,19 @@ function sendChannelState() {
             sequence
         );
 
-        connection.sendTrackedFrame(frame, messageId);
+        const sent = connection.sendTrackedFrame(
+            frame,
+            messageId
+        );
+
+        if (sent) {
+            sentMessageIds.push(
+                messageId.toString('hex')
+            );
+        }
     }
+
+    return sentMessageIds;
 }
 
     function snapshot() {
@@ -476,7 +510,12 @@ function sendChannelState() {
                 state: connection.state,
                 destroyed: connection.socket.destroyed,
                 pendingAckCount: connection.pendingAcks.size,
-                pendingAckTimeout: connection.pendingAckTimeout
+                pendingAckTimeout: connection.pendingAckTimeout,
+                ackRetryCount: connection.ackRetryCount || 0,
+droppedAckCount: connection.droppedAckCount || 0,
+processedMessageIds: [
+    ...connection.messageIds.keys()
+],
             })),
 
             members: remoteChannel
@@ -547,6 +586,23 @@ function sendChannelState() {
                     break;
                 }
 
+                case 'drop-next-ack': {
+    const connection = findConnection(
+        message.remoteServerId
+    );
+
+    if (!connection) {
+        throw new Error(
+            `No active connection to ${message.remoteServerId}`
+        );
+    }
+
+    connection.dropNextAckResponses = 1;
+
+    result = true;
+    break;
+}
+
                 case 'connect':
                     result = await connectTo(
                         message.port,
@@ -564,10 +620,11 @@ function sendChannelState() {
                     result = true;
                     break;
 
-                case 'send-state':
-                    sendChannelState();
-                    result = true;
-                    break;
+case 'send-state':
+    result = sendChannelState(
+        message.remoteServerId || null
+    );
+    break;
 
                 case 'snapshot':
                     result = snapshot();
@@ -908,6 +965,135 @@ async function runParentTest() {
 
             pass(`${server.serverId} received TOPIC`);
         }
+
+// ====================================================
+// ACK RETRY + DEDUPLICATION — REAL THREE-PROCESS TCP
+// ====================================================
+
+log('Starting ACK retry and deduplication test');
+
+// Pudotetaan täsmälleen ensimmäinen ACK iris-01:stä.
+await rpc(
+    workers.get('iris-01'),
+    'drop-next-ack',
+    {
+        remoteServerId: 'iris-02'
+    }
+);
+
+pass('Exactly one ACK scheduled to be dropped');
+
+// Lähetetään yksi CHANNEL_STATE iris-02 -> iris-01.
+const sentIds = await rpc(
+    workers.get('iris-02'),
+    'send-state',
+    {
+        remoteServerId: 'iris-01'
+    }
+);
+
+assert.ok(
+    Array.isArray(sentIds) && sentIds.length === 1,
+    'Exactly one CHANNEL_STATE frame must be sent'
+);
+
+const retryMessageId = sentIds[0];
+
+pass(`Tracked message sent: ${retryMessageId}`);
+
+// Vastaanottaja käsittelee alkuperäisen viestin.
+await waitUntil(async () => {
+    const state = await rpc(
+        workers.get('iris-01'),
+        'snapshot'
+    );
+
+    const connection = state.connectionStates.find(
+        item => item.remoteServerId === 'iris-02'
+    );
+
+    return Boolean(
+        connection &&
+        connection.processedMessageIds.includes(retryMessageId)
+    );
+}, 'original message processed on iris-01');
+
+// Lähettäjä joutuu tekemään retryn ja saa lopulta ACK:n.
+await waitUntil(async () => {
+    const state = await rpc(
+        workers.get('iris-02'),
+        'snapshot'
+    );
+
+    const connection = state.connectionStates.find(
+        item => item.remoteServerId === 'iris-01'
+    );
+
+    return Boolean(
+        connection &&
+        connection.ackRetryCount >= 1 &&
+        connection.pendingAckCount === 0
+    );
+}, 'retry acknowledged and pending ACK cleared');
+
+const receiverState = await rpc(
+    workers.get('iris-01'),
+    'snapshot'
+);
+
+const receiverConnection =
+    receiverState.connectionStates.find(
+        item => item.remoteServerId === 'iris-02'
+    );
+
+assert.equal(
+    receiverConnection.droppedAckCount,
+    1,
+    'Exactly one ACK must have been dropped'
+);
+
+assert.ok(
+    receiverConnection.processedMessageIds.includes(retryMessageId),
+    'Receiver must retain the original message ID'
+);
+
+const senderState = await rpc(
+    workers.get('iris-02'),
+    'snapshot'
+);
+
+const senderConnection =
+    senderState.connectionStates.find(
+        item => item.remoteServerId === 'iris-01'
+    );
+
+assert.equal(
+    senderConnection.pendingAckCount,
+    0,
+    'Pending ACK must be cleared after retry ACK'
+);
+
+assert.ok(
+    senderConnection.ackRetryCount >= 1,
+    'At least one automatic retry must have occurred'
+);
+
+assert.ok(
+    senderState.connectedPeers.includes('iris-01'),
+    'Sender connection must remain active'
+);
+
+assert.ok(
+    receiverState.connectedPeers.includes('iris-02'),
+    'Receiver connection must remain active'
+);
+
+pass('First ACK was dropped');
+pass('Automatic retry was transmitted');
+pass('Duplicate message was recognized by message ID');
+pass('Retry was acknowledged');
+pass('Pending ACK cleared');
+pass('Both TCP connections remained active');
 
         // ====================================================
         // ACK TIMEOUT + TCP RECONNECT + CHANNEL STATE RESYNC

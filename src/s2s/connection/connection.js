@@ -131,7 +131,7 @@ lifecycle.startHandshakeTimeout(this);
             capabilities: []
         };
 
-      this.messageIds = new Set();
+     this.messageIds = new Map();
 this.maxMessageIds = 100_000;
 this.pendingAcks = new Map();
 this.maxPendingAcks = 10_000;
@@ -553,10 +553,10 @@ handleFrame(frame) {
     ];
 
     if (
-        deduplication.isDuplicate(
-            this,
-            frame.messageId
-        )
+deduplication.isDuplicate(
+    this,
+    frame
+)
     ) {
         if (ACK_REQUIRED_TYPES.includes(frame.type)) {
             this.sendAck(frame.messageId);
@@ -613,10 +613,10 @@ handleFrame(frame) {
         return;
     }
 
-    deduplication.markProcessed(
-        this,
-        frame.messageId
-    );
+deduplication.markProcessed(
+    this,
+    frame
+);
 
     if (ACK_REQUIRED_TYPES.includes(frame.type)) {
         this.sendAck(frame.messageId);
