@@ -1,12 +1,28 @@
 {
-  "name": "iris-irc",
+  "name": "merlin-ircd",
   "version": "0.1.0",
-  "private": true,
-  "description": "IRIS IRC",
+  "description": "MerlinIRCd - Internet Relay Chat Daemon",
   "main": "server.js",
+  "bin": {
+    "merlin-ircd": "./bin/merlin-ircd.js"
+  },
+  "files": [
+    "bin/",
+    "config/",
+    "src/",
+    "scripts/",
+    "server.js",
+    "LICENSE",
+    "LICENSE.md",
+    "README.md"
+  ],
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/run-tests.js"
+    "test": "node scripts/run-tests.js",
+    "prepack": "npm test"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "argon2": "^0.45.3"
