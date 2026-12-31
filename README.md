@@ -1,24 +1,24 @@
-
-# MerlinIRCd
-MerlinIRCd Internet Reley Chat Daemon
 <p align="center">
-
   <img src="./images/logo.png" width="300">
-
+  <p align="center">Internet Relay Chat Daemon</p>
 </p>
-
-<p align="center">
-
-## Intro
-
 <p align="center">
   <code>IRC CLIENT → MerlinIRCd → Merlin S2S NETWORK</code>
 </p>
 
----
+<!-- TOC START -->
+
+## Sisällysluettelo
+- [Intro](#intro)
+- [Arkkitehtuuri](#arkkitehtuuri)
+- [Lisenssi](#lisenssi)
+<!-- TOC END -->
+# Intro
+
+
 MerlinIRCd on alusta asti itse kehitetty **Node.js-pohjainen IRC-palvelinohjelmisto (IRCd)**. Sen lähtökohtana on yhdistää perinteisen IRC:n kevyt ja laajasti tuettu asiakasrajapinta moderniin, MerlinIRCd:n varten suunniteltuun **hajautettuun palvelinarkkitehtuuriin**, johon se käyttää oma **S2S-protokollaansa**.
 
-## Arkkitehtuuri
+# Arkkitehtuuri
 
 
 ```text
@@ -125,6 +125,6 @@ MerlinIRCd on alusta asti itse kehitetty **Node.js-pohjainen IRC-palvelinohjelmi
       └─────────────┘      └─────────────┘      └─────────────┘
 
 ```
-## LISENSSI
+# LISENSSI
 
 - [LICENSE](./LICENSE.md)

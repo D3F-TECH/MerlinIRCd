@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const README = path.join(__dirname, '..', 'PROJECT.md');
+const README = path.join(__dirname, '..', 'README.md');
 
 const START = '<!-- TOC START -->';
 const END = '<!-- TOC END -->';
