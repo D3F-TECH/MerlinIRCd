@@ -196,3 +196,10 @@ CTCP ACTION mahdollistaa IRC-clientin `/me`-toiminnon, jolla käyttäjä lähett
 - Revision-validointi verkon palautumisen yhteydessä.
 - Vanhentuneen tilan torjunnan kolmen palvelimen integraatiotesti.
 - Samanaikaisten kanavamuutosten ristiriitatesti.
+
+
+Huomioitava erityisesti NODEjs:ssä:
+1. Event Loopin tukkiminen (DoS): Koska Node.js on yksisäikeinen, raskas syötteen jäsentäminen (Parser), monimutkaiset säännölliset lausekkeet (ReDoS) tai valtavat viestipuskurit voivat jumittaa koko palvelimen kaikilta käyttäjiltä.
+2. Syötteiden ja erotinmerkkien validointi (Parser → Validation): Rivinvaihtojen (\r\n) ja muiden ohjausmerkkien tiukka suodatus on kriittistä, jottei käyttäjä voi injektoida ylimääräisiä IRC- tai S2S-komentoja viestien sisään.
+3. S2S-protokollan todennus ja tilan synkronointi: Koska IRIS-S2S hoitaa kättelyn (Handshake), todennuksen ja verkon tilan synkronoinnin, on tärkeää varmistaa, ettei yksittäinen komento tai katkennut yhteys jätä palvelinten tilaa (esim. kanavaoperaattorioikeuksia tai nimimerkkejä) ristiriitaiseksi (desync).
+4. Riippuvuudet (package.json): Mahdolliset ulkoiset npm-paketit ja niiden tietoturvapäivitykset.

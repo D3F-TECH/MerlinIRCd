@@ -1,9 +1,9 @@
 
-# IRIS-IRCd 
-IRIS Internet Reley Chat Daemon
+# MerlinIRCd
+MerlinIRCd Internet Reley Chat Daemon
 <p align="center">
 
-  <img src="./images/IRIS-irc-logo.png" width="300">
+  <img src="./images/logo.png" width="300">
 
 </p>
 
@@ -12,27 +12,11 @@ IRIS Internet Reley Chat Daemon
 ## Intro
 
 <p align="center">
-  <code>IRC CLIENT → IRIS IRCd → IRIS S2S NETWORK</code>
+  <code>IRC CLIENT → MerlinIRCd → Merlin S2S NETWORK</code>
 </p>
 
-1,1.2026: note: refaktroi S2S connection pienempii taas paisunu liikaa , samoin usemapi testi kaipaa komponentteihin napostelua.
-
 ---
-IRIS on alusta asti itse kehitetty **Node.js-pohjainen IRC-palvelinohjelmisto (IRCd)**. Sen lähtökohtana on yhdistää perinteisen IRC:n kevyt ja laajasti tuettu asiakasrajapinta moderniin, IRISiä varten suunniteltuun hajautettuun palvelinarkkitehtuuriin.
-
-IRC toimii IRISissä ensisijaisesti **asiakasrajapintana**. Tämän ansiosta olemassa olevat IRC-asiakasohjelmat, kuten **irssi, WeeChat ja HexChat**, voivat muodostaa yhteyden IRIS-palvelimeen ilman, että niiden tarvitsee ymmärtää IRISin palvelinten välistä verkkokerrosta.
-
-Palvelinten välinen liikenne on puolestaan erotettu perinteisestä IRC-protokollasta. IRIS käyttää siihen tarkoitukseen itse suunniteltua **IRIS-S2S-protokollaa**, joka muodostaa palvelinten välisen hajautetun viestintä- ja verkkokerroksen.
-
-Arkkitehtuuri jakaa järjestelmän näin:
-
-- **IRC** – yhteensopiva ja kevyt asiakasrajapinta.
-- **IRIS-S2S** – palvelinten välinen hajautettu viestintäkerros.
-- **IRIS** – näiden ympärille rakennettu IRC-palvelinohjelmisto ja verkkologiikka.
-
-Tämän erottelun ansiosta IRIS voi säilyttää IRC:n pitkään kehittyneen asiakasekosysteemin ja samalla kehittää palvelinten välistä verkkokerrosta itsenäisesti.
-
-IRIS-S2S:ää ei siten ole sidottu perinteisen IRC:n palvelinten välisen protokollan rakenteeseen, vaan se voidaan suunnitella **IRISin omien hajautetun verkon, tiedonsiirron, tilan synkronoinnin ja verkkoturvallisuuden tarpeiden ympärille**.
+MerlinIRCd on alusta asti itse kehitetty **Node.js-pohjainen IRC-palvelinohjelmisto (IRCd)**. Sen lähtökohtana on yhdistää perinteisen IRC:n kevyt ja laajasti tuettu asiakasrajapinta moderniin, MerlinIRCd:n varten suunniteltuun **hajautettuun palvelinarkkitehtuuriin**, johon se käyttää oma **S2S-protokollaansa**.
 
 ## Arkkitehtuuri
 

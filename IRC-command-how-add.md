@@ -1,8 +1,8 @@
 # UUDEN IRC-KOMENNON LISÄÄMINEN
 
-## IRIS-IRC – Kehitysohje
+## Kehitysohje
 
-Tämä dokumentti kuvaa työvaiheet, joita noudatetaan lisättäessä uusi IRC-komento IRIS-IRC-palvelinohjelmistoon.
+Tämä dokumentti kuvaa työvaiheet, joita noudatetaan lisättäessä uusi IRC-komento IRCd-palvelinohjelmistoon.
 
 Esimerkkinä käytetään KICK-komennon toteutusta. Se havainnollistaa, miten uusi komento:
 - 1. integroidaan paikalliseen IRC-palvelimeen 

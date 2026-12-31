@@ -1,5 +1,5 @@
 
-# Tehty ydintyö 🌸 IRIS IRCd
+# Tehty ydintyö
 
 <!-- TOC START -->
 
