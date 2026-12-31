@@ -40,7 +40,7 @@ MerlinIRCd on alusta asti itse kehitetty **Node.js-pohjainen IRC-palvelinohjelmi
                             │
                             ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│                              IRIS IRCd                                       │
+│                                  IRCd                                       │
 │                                                                              │
 │                         Classic IRC Protocol                                 │
 │                                                                              │
@@ -80,11 +80,11 @@ MerlinIRCd on alusta asti itse kehitetty **Node.js-pohjainen IRC-palvelinohjelmi
 │                 │                 │                 │                        │
 │                 ▼                 ▼                 ▼                        │
 │          ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐    │
-│          │   SERVICES   │  │ OBSERVABILITY│  │       IRIS S2S            │    │
+│          │   SERVICES   │  │ OBSERVABILITY│  │           S2S            │    │
 │          │              │  │              │  │                          │    │
 │          │ NickServ     │  │ Logging      │  │ Link Manager             │    │
 │          │ ChanServ     │  │ Metrics      │  │ S2S Connections           │    │
-│          │ Oper/Admin   │  │ Telemetry    │  │ IRIS Protocol            │    │
+│          │ Oper/Admin   │  │ Telemetry    │  │        Protocol            │    │
 │          │ Future       │  │ Health       │  │ Handshake                 │    │
 │          └──────────────┘  └──────────────┘  │ Authentication             │    │
 │                                              │ Capability negotiation     │    │
@@ -93,26 +93,26 @@ MerlinIRCd on alusta asti itse kehitetty **Node.js-pohjainen IRC-palvelinohjelmi
 |                                                             │                 |
 └─────────────────────────────────────────────────────────────┼────────────────┘
                                                               │
-                                                              │ IRIS Protocol
+                                                              │ S2S Protocol
                                                               ▼
                               ┌───────────────────────────────────────────────┐
-                              │                 IRIS NETWORK                  │
+                              │                 NETWORK                  │
                               │                                               │
                               │       ┌────────────┐      ┌────────────┐      │
-                              │       │  IRIS IRC  │◄────►│  IRIS IRC  │      │
-                              │       │  SERVER A  │ IRIS│  SERVER B  │      │
+                              │       │       IRC  │◄────►│       IRC  │      │
+                              │       │  SERVER A  │      │  SERVER B  │      │
                               │       └──────┬─────┘      └──────┬─────┘      │
                               │              │                    │           │
-                              │              │       IRIS        │           │
+                              │              │                    │           │
                               │              └──────────┬─────────┘           │
                               │                         ▼                     │
                               │                  ┌────────────┐               │
-                              │                  │  IRIS IRC  │               │
+                              │                  │       IRC  │               │
                               │                  │  SERVER C  │               │
                               │                  └────────────┘               │
                               └───────────────────────────────────────────────┘
 
-                     PERSISTENCE / INFRASTRUCTURE (Tulevaisuudessa jos kiinnostaa)
+                     PERSISTENCE / INFRASTRUCTURE 
                                   │
              ┌────────────────────┼────────────────────┐
              ▼                    ▼                    ▼
